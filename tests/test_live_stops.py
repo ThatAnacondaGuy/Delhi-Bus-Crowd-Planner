@@ -395,3 +395,40 @@ def test_bands_are_at_least_as_wide_as_the_backtest_and_far_buses_are_not_timed(
         lo, hi = band(eta)
         assert eta - lo >= err - 1 and hi - eta >= err - 1, (eta, lo, hi)
     assert MAX_ETA_MIN <= 30.0
+
+
+# ---------------------------------------------------------------- Hindi twins of the server strings
+
+def _all_have_hindi(j):
+    import re
+    from src.routing.hindi import has_template
+    dev = re.compile(r"[ऀ-ॿ]")
+    assert len(j["notes_hi"]) == len(j["notes"]) and all(has_template(n) for n in j["notes"]), j["notes"]
+    assert all(dev.search(n) for n in j["notes_hi"])
+    for r in j["rows"]:
+        assert dev.search(r["how_sure_hi"]) and r["how_sure_hi"] != r["how_sure"]
+
+
+def test_api_next_has_hindi_how_sure_and_notes_for_live_and_timetable(paths):
+    c, _, _ = client_with(paths, [[bus(3, 0.5)]])
+    with c:
+        j = c.get("/v1/stops/4/next").json()
+        k = c.get("/v1/stops/4/next", params={"at": "17:30", "day": "weekday"}).json()
+        n = c.get("/v1/stops/4/next", params={"at": "21:30", "day": "weekday"}).json()
+        none = c.get("/v1/stops/3/next", params={"route": "999"}).json()
+    for x in (j, k, n, none):
+        _all_have_hindi(x)
+    assert any("इसी बस की नहीं" in r["how_sure_hi"] for r in j["rows"] if r["source"] == "live")
+
+
+def test_api_next_hindi_notes_when_the_feed_is_off(paths):
+    def boom():
+        raise LiveFeedError("HTTPError", 401)
+
+    app = create_app(paths)
+    app.state.live = LiveCache(boom, now=Clock())
+    app.state.replay = None
+    with TestClient(app) as c:
+        j = c.get("/v1/stops/4/next").json()
+    _all_have_hindi(j)
+    assert any("लाइव फ़ीड अभी उपलब्ध नहीं" in n for n in j["notes_hi"])

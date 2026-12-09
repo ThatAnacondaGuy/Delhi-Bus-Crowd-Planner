@@ -38,7 +38,8 @@
         "Power House(Badarpur)",
         "Badarpur Village",
         "Badarpur Jaitpur Crossing"
-      ]
+      ],
+      "how_sure_hi": "इस घंटे इस सफ़र पर टिकटों में अक्सर यही दिखा है। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।"
     },
     {
       "route": "451AUP",
@@ -64,7 +65,8 @@
         "Kalindi Kunj Metro Station",
         "Madanpur Khadar Crossing",
         "Indian Gas Plant"
-      ]
+      ],
+      "how_sure_hi": "अंदाज़ा: इसके पीछे के टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।"
     },
     {
       "route": "422UP",
@@ -87,7 +89,8 @@
         "Power House(Badarpur)",
         "Badarpur Village",
         "Badarpur Jaitpur Crossing"
-      ]
+      ],
+      "how_sure_hi": "इस घंटे इस सफ़र का टिकटों में कोई भरोसेमंद रिकॉर्ड नहीं है।"
     },
     {
       "route": "418AUP",
@@ -110,7 +113,8 @@
         "Power House(Badarpur)",
         "Badarpur Village",
         "Badarpur Jaitpur Crossing"
-      ]
+      ],
+      "how_sure_hi": "अंदाज़ा: टिकटों में भीड़ नहीं दिखी, पर टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते।"
     }
   ],
   "notes": [
@@ -118,6 +122,12 @@
     "Example file: the shape is real, the values are made up.",
     "Live position shows where a bus is, not how full it is. The crowd level is what is usual on this ride at this hour.",
     "Timetable rows show scheduled times; in October only about 4 in 10 scheduled weekday trips were seen running."
+  ],
+  "notes_hi": [
+    "रीप्ले: 2026-10-22 को रिकॉर्ड हुई असली बसें, दिन के उसी समय की। ये अभी नहीं चल रही हैं।",
+    "उदाहरण फ़ाइल: ढाँचा असली है, मान बनावटी हैं।",
+    "लाइव लोकेशन बताती है कि बस कहाँ है, यह नहीं कि कितनी भरी है। भीड़ का स्तर इस सफ़र का, इस घंटे का आम स्तर है।",
+    "समय-सारणी वाली पंक्तियाँ निर्धारित समय हैं; अक्टूबर में हफ़्ते के दिनों की निर्धारित फेरियों में से 10 में लगभग 4 ही चलती दिखीं।"
   ],
   "replay_date": "2026-10-22"
 }

@@ -41,6 +41,7 @@ class PlanQuery(BaseModel):
     to: str = Field(min_length=1, max_length=120)
     depart: str = Field(pattern=HHMM)
     day: Day
+    profile: Literal["seat", "night", "elderly", "ac"] | None = None      # comfort option; none = the usual three
 
 
 class SearchQuery(BaseModel):
@@ -205,7 +206,7 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     @app.get("/v1/plan")
     def plan(request: Request, q: Annotated[PlanQuery, Query()]):
         try:
-            return S(request).planner.plan(q.from_, q.to, q.depart, q.day)
+            return S(request).planner.plan(q.from_, q.to, q.depart, q.day, q.profile)
         except ValueError as e:
             raise HTTPException(422, str(e))
 

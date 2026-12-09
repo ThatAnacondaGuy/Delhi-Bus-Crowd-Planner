@@ -216,3 +216,14 @@ def test_stop_screen_labels_replay_and_never_calls_it_live():
     assert 'status === "replay"' in js and "Replay: real buses recorded on" in js
     assert "रीप्ले: ${dt} को रिकॉर्ड की गई असली बसें" in js
     assert 'isReplay(S.data) ? tx("replayGroup") : tx("liveNow")' in js
+
+
+def test_replay_notes_have_hindi_twins(paths, toy_replay, monkeypatch):
+    from src.routing.hindi import has_template
+    monkeypatch.setenv("LIVE_SOURCE", "replay")
+    app, _ = api(paths, toy_replay, "replay")
+    with TestClient(app) as c:
+        j = c.get("/v1/stops/4/next").json()
+    assert any(n.startswith("Replay:") for n in j["notes"])
+    assert all(has_template(n) for n in j["notes"]) and len(j["notes_hi"]) == len(j["notes"])
+    assert any(n.startswith("रीप्ले:") for n in j["notes_hi"])

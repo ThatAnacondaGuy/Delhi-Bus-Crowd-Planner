@@ -10,6 +10,7 @@ from src.live.feed import LiveCache
 from src.live.replay import Replay
 from src.live.stopindex import StopIndex
 from src.live.timetable import Timetable
+from src.routing.hindi import how_sure_hi, notes_hi
 from src.routing.planner import DAYS, _hhmm, _parse_depart
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -117,6 +118,7 @@ class StopService:
                 "rows": rows,
                 "notes": self._notes(rows, status, age, live_ok, at_min, at is not None, stationary, at_start,
                                      bool(calls), replay_date)}
+        out["notes_hi"] = notes_hi(out["notes"])
         if replay_date:
             out["replay_date"] = replay_date
         return out
@@ -146,6 +148,7 @@ class StopService:
         return {"route": p.r_short[ri], "route_id": int(p.route_ids[ri]), "towards": p.r_last_name[ri],
                 "source": source, "eta": eta, "time": time, "level": head["level"], "evidence": head["evidence"],
                 "how_sure": _how_sure(head["level"], head["evidence"], head["stretch"], source == "live"),
+                "how_sure_hi": how_sure_hi(head["level"], head["evidence"], head["stretch"], source == "live"),
                 "next_stops": nxt}
 
     def _notes(self, rows, status, age, live_ok, at_min, typed, stationary, at_start, any_calls,
