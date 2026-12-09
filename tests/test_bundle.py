@@ -28,6 +28,13 @@ def processed(toy, tmp_path_factory):  # noqa: F811
     shutil.copytree(toy.processed, src)
     for name in SOURCE_ONLY:
         (src / name).write_bytes(b"ticket-level, must never be copied")
+    (src / "findings.json").write_text(json.dumps({"headline": {"wp_residents": 1}, "template_numbers": {"a": 1},
+                                                   "cells": [{"cell_id": "r1c1", "residents": 10}]}))
+    (src / "findings_cells.csv").write_text("cell_id,residents\nr1c1,10\n")
+    (src / "evidence_report.json").write_text("{}")
+    for d in ("replay", "gps_replay"):
+        (src / d).mkdir()
+        (src / d / "2026-10-03.parquet").write_bytes(b"recorded vehicle positions")
     (src / "gps_work").mkdir()
     (src / "gps_work" / "2026-10-03_trips.parquet").write_bytes(b"vehicle-level")
     (src / "planner" / "devi_vehicles.parquet").write_bytes(b"vehicle-level")
@@ -82,7 +89,8 @@ def test_bundle_files_are_on_the_allow_list(bundle, processed):
     assert got <= allowed, sorted(got - allowed)
     assert {f"planner/{t}.parquet" for t in PLANNER_TABLES} <= got
     assert "stretch_crowding.parquet" in got and "manifest.json" in got
-    for name in SOURCE_ONLY + ["gps_work", "planner/devi_vehicles.parquet"]:
+    assert "findings.json" in got
+    for name in SOURCE_ONLY + ["gps_work", "replay", "gps_replay", "findings_cells.csv", "evidence_report.json", "planner/devi_vehicles.parquet"]:
         assert not (bundle / name).exists(), name
     assert not list(bundle.rglob("*.duckdb")) and not list(bundle.rglob("*.pkl"))
     assert not any(re.search(r"ticket|vehicle|devi", p.name, re.I) for p in files(bundle))
@@ -189,3 +197,37 @@ def test_dockerfile_contract():
     assert re.search(r"^USER\s+(user|1000)", d, re.M) and "WORKDIR /app" in d and "1000" in d
     assert 'CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "7860"]' in d
     assert all(re.search(rf"^COPY .*{s}", d, re.M) for s in ("src ./src", "frontend ./frontend", "data /app/data"))
+
+
+def test_space_has_the_finals_code_and_no_replay_data(processed, tmp_path):
+    out = tmp_path / "space"
+    package_bundle.build_space(out, processed)
+    for name in ("src/api/stops.py", "src/api/findings_api.py", "src/live/service.py", "src/live/feed.py",
+                 "frontend/common.js", "frontend/stop.js", "frontend/stop.css", "frontend/data.js",
+                 "frontend/config.js", "data/findings.json"):
+        assert (out / name).is_file(), name
+    names = {p.relative_to(out).as_posix() for p in files(out)}
+    assert not [n for n in names if re.search(r"replay.*\.parquet|gps_work|\.duckdb|\.otd_key|\.pkl", n)]
+    assert not (out / "data" / "replay").exists() and not (out / "data" / "gps_replay").exists()
+
+
+def test_findings_and_stops_work_from_the_bundle_without_a_key_or_replay(bundle, tmp_path, monkeypatch):
+    """The Space has no ~/.otd_key and no recorded GPS: At my stop falls back to labelled timetable rows."""
+    home = tmp_path / "home"
+    home.mkdir()
+    for k in ("OTD_API_KEY", "OTD_KEY_FILE", "REPLAY_WEEKDAY_DATE", "REPLAY_WEEKEND_DATE"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("REPLAY_DIR", str(tmp_path / "no_replay"))
+    monkeypatch.setenv("LIVE_SOURCE", "auto")
+    monkeypatch.setenv("DATA_DIR", str(bundle))
+    with TestClient(create_app()) as c:
+        f = c.get("/v1/findings")
+        assert f.status_code == 200 and f.json()["headline"] == {"wp_residents": 1}
+        assert "template_numbers" not in f.json()
+        assert c.get("/v1/stops/near", params={"lat": 28.63, "lon": 77.22}).status_code == 200
+        j = c.get("/v1/stops/4/next", params={"at": "08:30", "day": "weekday"})
+        assert j.status_code == 200
+        body = j.json()
+        assert body["live"]["status"] == "offline" and "replay_date" not in body
+        assert all(r["source"] == "timetable" for r in body["rows"])
