@@ -1,0 +1,46 @@
+{
+  "data_version": "example",
+  "stop": {"stop_id": "2663", "name": "Okhla Tank", "towards": ["Badarpur Border (T)", "Meetha Pur Chowk"]},
+  "generated_at": "2026-12-09T18:20:07+05:30",
+  "live": {"status": "live", "feed_age_s": 14},
+  "rows": [
+    {
+      "route": "405UP", "route_id": 1900, "towards": "Badarpur Border (T)", "source": "live",
+      "eta": {"lo_min": 3, "hi_min": 6}, "time": null,
+      "level": "crowded", "evidence": "firm",
+      "how_sure": "Seen often in tickets on this ride at this hour. Usual crowding, not this bus.",
+      "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram",
+                     "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
+    },
+    {
+      "route": "451AUP", "route_id": 1964, "towards": "Meetha Pur Chowk", "source": "live",
+      "eta": {"lo_min": 6, "hi_min": 10}, "time": null,
+      "level": "standing", "evidence": "rough",
+      "how_sure": "Rough guess: only a few tickets behind it. Usual crowding, not this bus.",
+      "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar Xing", "Sarita Vihar K Block", "Jasola Vihar",
+                     "Shaheen Bagh", "Kalindi Kunj", "Kalindi Kunj Metro Station", "Madanpur Khadar Crossing", "Indian Gas Plant"]
+    },
+    {
+      "route": "422UP", "route_id": 493, "towards": "Badarpur Border (T)", "source": "timetable",
+      "eta": null, "time": "18:34",
+      "level": "no_data", "evidence": "none",
+      "how_sure": "No usable ticket record for this ride at this hour.",
+      "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram",
+                     "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
+    },
+    {
+      "route": "418AUP", "route_id": 1912, "towards": "Badarpur Border (T)", "source": "timetable",
+      "eta": null, "time": "18:41",
+      "level": "seats", "evidence": "rough",
+      "how_sure": "Rough guess: few tickets, and none of them crowded.",
+      "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram / Maruti Factory",
+                     "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
+    }
+  ],
+  "notes": [
+    "Example file: the shape is real, the values are made up.",
+    "Live position shows where a bus is, not how full it is. The crowd level is what is usual on this ride at this hour.",
+    "Timetable rows show scheduled times; in October only about 4 in 10 scheduled weekday trips were seen running.",
+    "Live positions: Delhi Open Transit Data."
+  ]
+}
