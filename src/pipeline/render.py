@@ -113,6 +113,27 @@ def extra_numbers(processed) -> dict:
                         "mask_firm_before": t["firm_share_before"], "mask_firm_after": t["firm_share_after"],
                         "mask_rough_after": 1 - t["no_data_share_after"] - t["firm_share_after"],
                         "mask_zero_bus_cells": t["zero_bus_cells"]})
+    a = processed / "arrival_accuracy.json"
+    if a.exists():                       # python -m src.live.backtest: live arrival ranges against recorded buses
+        out.update(arrival_numbers(json.loads(a.read_text(encoding="utf-8"))))
+    return out
+
+
+def arrival_numbers(doc: dict) -> dict:
+    """Flat numbers for the arrival-range section of the technical note, from arrival_accuracy.json."""
+    o = doc["overall"]
+    out = {"arr_days": len(doc["recorded_days"]), "arr_shown": o["shown"], "arr_timed": o["timed"],
+           "arr_inside": o["inside_shown_range_share"], "arr_median_abs": o["median_abs_error_min"],
+           "arr_median_err": o["median_error_min"], "arr_no_show": o["no_show_rate"],
+           "arr_not_timed": o["not_timed"], "arr_later": o["share_later_than_range"],
+           "arr_earlier": o["share_earlier_than_range"], "arr_stops": doc["stops_sampled_per_day"],
+           "arr_every": doc["sample_every_min"],
+           "arr_weekdays": sum(d["day_type"] == "weekday" for d in doc["recorded_days"]),
+           "arr_weekends": sum(d["day_type"] == "weekend" for d in doc["recorded_days"])}
+    for key, g in zip(("lt8", "8_15", "15_30"), doc["by_horizon"]):
+        out.update({f"arr_n_{key}": g["timed"], f"arr_inside_{key}": g["inside_shown_range_share"],
+                    f"arr_p80_{key}": g["p80_abs_error_min"], f"arr_med_{key}": g["median_abs_error_min"],
+                    f"arr_hw_{key}": doc["shown_half_widths_min"][g["band"]]})
     return out
 
 

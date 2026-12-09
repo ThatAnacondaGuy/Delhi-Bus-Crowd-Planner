@@ -145,10 +145,10 @@ For each route-direction and departure window, we walk one extra bus down its ro
 
 The screen for a rider standing at a stop (`src/live/`, `src/api/stops.py`). `/v1/stops/near` and `/v1/stops/search` return stops grouped by name within 100 m, each with its **sides** (the stops of a group, named by where their buses go). `/v1/stops/{stop_id}/next` returns the next buses there.
 
-- **Live rows.** For each route through the stop, the live buses are placed on the route line (a bus more than 100 m from it is not placed) and checked for forward movement over about a minute; a bus waiting at its first stop, not moving, or whose last position is older than five minutes is not given minutes. The rest get a range, for example "4-7 min", from the bus's distance along the route and the corrected clock of 2.2. The band is as wide as the error we measured on recorded positions (about 2.2 minutes either side under 8 minutes out, 4.5 for 8 to 15, 6.5 for 15 to 30); a bus more than 30 minutes away is not given a live time and the stop shows the timetable instead.
+- **Live rows.** For each route through the stop, the live buses are placed on the route line (a bus more than 100 m from it is not placed) and checked for forward movement over about a minute; a bus waiting at its first stop, not moving, or whose last position is older than five minutes is not given minutes. The rest get a range, for example "4-7 min", from the bus's distance along the route and the corrected clock of 2.2. The band is as wide as the error we measured on recorded buses (6.8): {{arr_hw_lt8:.1f}} minutes either side under 8 minutes out, {{arr_hw_8_15:.1f}} for 8 to 15, {{arr_hw_15_30:.1f}} for 15 to 30; a bus more than 30 minutes away is not given a live time and the stop shows the timetable instead.
 - **Timetable rows** are routes with no live bus, at their scheduled time up to two hours ahead, labelled **Timetable** with a note that only about {{gps_trips_ran_share_weekday:.0%}} of scheduled weekday trips were seen running in October. After 21:00 and before 05:00 fewer buses report live and the rows say so.
 - **Status.** The feed is *live* under a minute old, *stale* up to five minutes, then *offline*; the screen shows which, and offline means timetable rows only.
-- **The level on a row** is the usual crowding on the ride from this stop onward (about 20 minutes or twelve stops) for that route and hour, from the same masked table as the planner (2.7). It is usual crowding, not the load on that bus. We have not yet measured how accurate the live ranges are against what happened; until we do, they are shown as ranges, not minutes.
+- **The level on a row** is the usual crowding on the ride from this stop onward (about 20 minutes or twelve stops) for that route and hour, from the same masked table as the planner (2.7). It is usual crowding, not the load on that bus. How close the ranges come to what happened is measured on recorded days (6.8), not yet on live buses; they are shown as ranges, not minutes.
 
 ### 2.11 Residents per bus that ran (open data)
 
@@ -224,7 +224,7 @@ This is consistent, not proven: pass holders are counted nowhere we can see, the
 
 ## 6. Validation and independent checks
 
-**No field count was possible.** The team is in Pune and no on-bus count of Delhi buses is public. So none of the checks below measures how close a level is to the truth on a given bus. They test whether the model behaves the way an honest model of Delhi buses must, and where it does not, we say so. We never use the word "accuracy".
+**No field count was possible.** The team is in Pune and no on-bus count of Delhi buses is public. So none of the checks below measures how close a level is to the truth on a given bus. They test whether the model behaves the way an honest model of Delhi buses must, and where it does not, we say so. We never use the word "accuracy" for a level. Live arrival times are different: recorded positions show when a bus really reached a stop, so 6.8 measures those.
 
 ### 6.1 Checks that stop the run (gates)
 
@@ -316,6 +316,24 @@ The last row looks better but is not independent: the runs share three weeks of 
 
 Choice stability for alternatives with the same origin, destination and hour is not measured. The GPS stop-time check is not built. The figures above never measure a level against a real count.
 
+### 6.8 Live arrival ranges against recorded buses
+
+Unlike the crowding levels, the live arrival ranges of 2.10 can be checked against what happened, because recorded positions show when a bus actually reached a stop. `python -m src.live.backtest` does this on {{arr_days}} recorded GPS days ({{arr_weekdays}} weekdays and {{arr_weekends}} weekend days of October), writes `data/processed/arrival_accuracy.json` and is repeatable (a seeded sample).
+
+- **Method.** On each day, every {{arr_every}} minutes from 06:00 to 22:00, the same arrival engine that serves At my stop is given only the positions recorded up to that moment, for the routes through {{arr_stops}} randomly chosen stops with at least three routes, and says when each shown bus will arrive. The recorded positions afterwards give the moment that same bus's position along its route reached the stop (linear between two consecutive reports). Error is actual minus predicted: positive means the bus was later. The recorded day files are opened read-only and only aggregates are kept.
+- **Result.** {{arr_timed:,}} arrivals were timed. {{arr_inside:.0%}} came inside the range shown to the rider (the shown whole minutes; an arrival that rounds to a shown minute counts as inside), {{arr_later:.0%}} later and {{arr_earlier:.0%}} earlier than the range. The median absolute error is {{arr_median_abs:.1f}} minutes.
+
+| Predicted how far out | Arrivals timed | Inside the shown range | 80% of errors within | Half-width shown |
+|---|---|---|---|---|
+| under 8 min | {{arr_n_lt8:,}} | {{arr_inside_lt8:.0%}} | {{arr_p80_lt8:.1f}} min | {{arr_hw_lt8:.1f}} min |
+| 8 to 15 min | {{arr_n_8_15:,}} | {{arr_inside_8_15:.0%}} | {{arr_p80_8_15:.1f}} min | {{arr_hw_8_15:.1f}} min |
+| 15 to 30 min | {{arr_n_15_30:,}} | {{arr_inside_15_30:.0%}} | {{arr_p80_15_30:.1f}} min | {{arr_hw_15_30:.1f}} min |
+
+The shown half-width is set to the measured 80th-percentile error, rounded up to the next half minute, so about four in five arrivals should land inside the range and one in five will not: the range is not a guarantee. A first run with narrower ranges (2.2, 4.5 and 6.5 minutes) put only about three arrivals in four inside, so they were widened to the figures above and the check was run again. Further out, the error grows, which is why a bus more than 30 minutes away is not given a live time.
+
+- **No-shows.** {{arr_no_show:.1%}} of the buses shown with minutes did not reach the stop within an hour. That counts a bus that went silent, left its route or ended its trip, so it is an upper bound on buses that skipped the stop. {{arr_not_timed:,}} further arrivals could not be timed (the reports around the crossing were more than four minutes apart) and are left out of the error figures.
+- **What this does not cover.** Buses that arrived but were never shown with minutes (waiting at the first stop, not moving, or off the route line) are not measured, and neither are ring routes. The run-time factors the engine uses were fitted on the same October days, so this checks the method on recorded positions, not a fully held-out week, and it says nothing about live feed delays on the day.
+
 ---
 
 ## 7. Coverage and the least reliable areas
@@ -357,7 +375,7 @@ What we would do with more time, in order of how much it would change the answer
 2. **More months of tickets**, so more cells move from Rough guess to many tickets and seasonal effects can be separated.
 3. **Link a ticket to its exact trip with GPS stop times** (the stop-time check we designed and did not build), to replace the share-that-ran estimate with a per-trip one and to settle which clock, ticket or GPS, is right.
 4. **Use free-ride and pass counts** if the operator can share them by route, to scale by rider type.
-5. **Measure the live arrival ranges** of 2.10 against a longer record of what happened, and add live load per bus, so levels become "now" as well as "usually".
+5. **Measure the live arrival ranges** of 2.10 on live buses over a longer record (6.8 covers recorded days only), and add live load per bus, so levels become "now" as well as "usually".
 6. **Full Hindi stop search** and user testing with real riders.
 7. **A hosted service** that can serve many riders at once, in place of the free static demo.
 
