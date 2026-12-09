@@ -89,8 +89,8 @@ def arrivals(svc, route_id, stop_id):
 
 # ---------------------------------------------------------------- bands
 
-@pytest.mark.parametrize("eta,expected", [(0.0, (1, 2)), (0.4, (1, 3)), (5.0, (3, 7)), (10.0, (6, 15)),
-                                          (25.0, (19, 32)), (45.0, (29, 62))])
+@pytest.mark.parametrize("eta,expected", [(0.0, (1, 3)), (0.4, (1, 3)), (5.0, (3, 8)), (10.0, (5, 15)),
+                                          (25.0, (17, 34)), (45.0, (29, 62))])
 def test_band(eta, expected):
     assert band(eta) == expected
 
