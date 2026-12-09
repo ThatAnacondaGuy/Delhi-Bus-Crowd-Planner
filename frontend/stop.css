@@ -61,6 +61,9 @@
 .banner { margin: 0; padding: 10px 14px; border-radius: 14px; font-weight: 600; border: 1px solid transparent; }
 .banner--ok { background: #fff7dc; border-color: #ecd990; color: var(--ink); }
 .banner--ok::before { content: "● "; color: var(--maroon); }
+.banner--replay { background: #efe6f4; border-color: #c9b3d6; color: #3d2150; }
+.banner--replay::before { content: "\21BB  "; color: #6b2f86; }
+.srow-tag--replay { color: #6b2f86; font-weight: 600; }
 .banner--warn { background: #fde9d6; border-color: #e8b98a; color: #5b2a00; }
 .stop-notes { display: grid; gap: 6px; }
 .stop-note { margin: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }

@@ -1,6 +1,7 @@
 """At my stop: nearest stops, stop search and the next buses at one stop (router included by create_app)."""
 from __future__ import annotations
 
+import os
 import threading
 from typing import Annotated, Literal
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.live.feed import LiveCache
+from src.live.replay import Replay
 from src.live.service import StopNotFound, StopService
 
 router = APIRouter()
@@ -47,10 +49,16 @@ def service(request: Request) -> StopService:
                 live = getattr(app.state, "live", None)
                 if live is None:
                     live = app.state.live = LiveCache()
+                source = os.environ.get("LIVE_SOURCE", "auto").strip().lower()
+                if source not in ("otd", "replay", "auto"):
+                    source = "auto"
+                replay = getattr(app.state, "replay", None)      # tests may set it (a Replay, or None for none)
+                if replay is None and not hasattr(app.state, "replay") and source != "otd":
+                    replay = app.state.replay = Replay.from_env()
                 head = (s.validation or {}).get("headline_numbers", {})
                 svc = app.state.stop_service = StopService(
                     s.planner, s.paths.planner_dir, s.processed, live,
-                    ran_share=head.get("gps_trips_ran_share_weekday"))
+                    ran_share=head.get("gps_trips_ran_share_weekday"), replay=replay, source=source)
     return svc
 
 

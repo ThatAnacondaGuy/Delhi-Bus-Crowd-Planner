@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from src.live.arrivals import ArrivalEngine
 from src.live.crowd import CrowdTable
 from src.live.feed import LiveCache
+from src.live.replay import Replay
 from src.live.stopindex import StopIndex
 from src.live.timetable import Timetable
 from src.routing.planner import DAYS, _hhmm, _parse_depart
@@ -20,6 +21,7 @@ TIMETABLE_HORIZON_MIN = 120        # a scheduled bus later than this is not list
 NIGHT_FROM, NIGHT_TO = 21 * 60, 5 * 60
 NEXT_STOPS = 10
 CREDIT = "Live positions: Delhi Open Transit Data."
+REPLAY_CREDIT = "Recorded positions: Delhi Open Transit Data."
 
 
 class StopNotFound(KeyError):
@@ -43,9 +45,12 @@ def _how_sure(level: str, evidence: str, stretch: dict | None, live: bool) -> st
 
 
 class StopService:
-    def __init__(self, planner, planner_dir, processed_dir, cache: LiveCache, ran_share: float | None = None):
+    def __init__(self, planner, planner_dir, processed_dir, cache: LiveCache, ran_share: float | None = None,
+                 replay: Replay | None = None, source: str = "auto"):
         self.p = planner
         self.cache = cache
+        self.replay = replay
+        self.source = source if source in ("otd", "replay", "auto") else "auto"
         self.index = StopIndex(planner)
         self.crowd = CrowdTable(planner, processed_dir / "stretch_crowding.parquet")
         self.table = Timetable(planner, planner_dir / "passings.parquet")
@@ -77,9 +82,11 @@ class StopService:
         if s is None or s not in self.index.group_of:
             raise StopNotFound(f"Unknown stop {stop_id}")
         now_ts, now, now_min, at_min, day, live_ok = self._when(at, day)
-        self.cache.refresh()
-        status, age = self.cache.status()
-        use_live = live_ok and status in ("live", "stale")
+        feed, status, age, replay_date = self._feed(day, at_min, now_ts, now_min, live_ok)
+        if replay_date:                                  # recorded buses at the asked time of day, labelled as such
+            now_ts += (at_min - now_min) * 60.0
+            now_min, live_ok = at_min, True
+        use_live = live_ok and status in ("live", "stale", "replay")
         want = (route or "").strip().upper()
         calls = [(ri, pos) for ri, pos in p.stop_routes[day][s]
                  if pos < len(p.r_stops[ri]) - 1 and (not want or p.r_short[ri].upper().startswith(want))]
@@ -89,7 +96,7 @@ class StopService:
             got = []
             if use_live:
                 with self._lock:
-                    got, skip = self.engine.arrivals(self.cache, ri, pos, now_ts, now_min)
+                    got, skip = self.engine.arrivals(feed, ri, pos, now_ts, now_min)
                 stationary += skip.stationary
                 at_start += skip.at_start
             for a in got[:MAX_LIVE_PER_ROUTE]:
@@ -103,13 +110,32 @@ class StopService:
         tt_rows.sort(key=lambda x: (x[0], x[1]))
         rows = [r for *_k, r in live_rows[:MAX_LIVE_ROWS]] + [r for *_k, r in tt_rows[:MAX_TIMETABLE_ROWS]]
         side = self.index.side(s)
-        return {"data_version": p.version,
+        out = {"data_version": p.version,
                 "stop": {"stop_id": p.stop_ids[s], "name": p.stop_name[s], "towards": side["towards"]},
                 "generated_at": now.isoformat(timespec="seconds"),
                 "live": {"status": status, "feed_age_s": age},
                 "rows": rows,
                 "notes": self._notes(rows, status, age, live_ok, at_min, at is not None, stationary, at_start,
-                                     bool(calls))}
+                                     bool(calls), replay_date)}
+        if replay_date:
+            out["replay_date"] = replay_date
+        return out
+
+    def _feed(self, day, at_min, now_ts, now_min, live_ok):
+        """(feed, status, feed_age_s, replay_date). LIVE_SOURCE: otd = live feed only; replay = recorded day only;
+        auto = live feed, and the recorded day when the live feed gives nothing (error, 401, no data at all)."""
+        if self.source != "replay":
+            self.cache.refresh()
+            status, age = self.cache.status()
+            if self.source == "otd" or status != "offline" or self.replay is None:
+                return self.cache, status, age, None
+        if self.replay is not None:
+            sim_ts = now_ts + (at_min - now_min) * 60.0
+            view = self.replay.view(day, at_min * 60.0, sim_ts)
+            if view is not None and view.latest() is not None and view.latest().buses:
+                return view, "replay", None, view.date
+        status, age = self.cache.status()
+        return self.cache, status, age, None
 
     def _row(self, ri: int, pos: int, day: str, t_min: float, source: str, eta, time) -> dict:
         p = self.p
@@ -122,15 +148,19 @@ class StopService:
                 "how_sure": _how_sure(head["level"], head["evidence"], head["stretch"], source == "live"),
                 "next_stops": nxt}
 
-    def _notes(self, rows, status, age, live_ok, at_min, typed, stationary, at_start, any_calls) -> list[str]:
+    def _notes(self, rows, status, age, live_ok, at_min, typed, stationary, at_start, any_calls,
+               replay_date=None) -> list[str]:
         notes: list[str] = []
+        if replay_date:
+            notes.append(f"Replay: real buses recorded on {replay_date}, at the same time of day. "
+                         "They are not running now.")
         live_n = sum(r["source"] == "live" for r in rows)
         tt_n = len(rows) - live_n
         if status == "offline":
             notes.append("The live feed is not available right now; these are timetable times only.")
         elif status == "stale":
             notes.append(f"Live positions are about {max(1, round((age or 0) / 60))} min old.")
-        if typed and not live_ok:
+        if typed and not live_ok and not replay_date:
             notes.append(f"Showing the timetable for {_hhmm(at_min)}; live buses are shown only for the time now.")
         if at_min >= NIGHT_FROM or at_min < NIGHT_TO:
             notes.append("Fewer buses report live at night, and many scheduled night trips do not run; "
@@ -138,7 +168,7 @@ class StopService:
         if live_n:
             notes.append("A live position shows where a bus is, not how full it is. The crowd level is what is "
                          "usual on this ride at this hour.")
-            notes.append(CREDIT)
+            notes.append(REPLAY_CREDIT if replay_date else CREDIT)
         if tt_n:
             share = (f"only about {round(self.ran_share * 10)} in 10 scheduled weekday trips were seen running"
                      if self.ran_share else "many scheduled trips were not seen running")

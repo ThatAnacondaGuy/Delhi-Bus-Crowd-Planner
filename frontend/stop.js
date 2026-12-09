@@ -65,6 +65,10 @@
     netDown: { en: "Cannot reach the app. Showing the last list.", hi: "ऐप तक नहीं पहुँच पा रहे। आख़िरी सूची दिख रही है।" },
     noFirst: { en: "Could not load this stop. Check your connection and try again.", hi: "यह स्टॉप लोड नहीं हो सका। कनेक्शन जाँचकर दोबारा कोशिश करें।" },
     notFound: { en: "We do not know that stop.", hi: "यह स्टॉप हमारे पास नहीं है।" },
+    replayGroup: { en: "Replay", hi: "रीप्ले" },
+    replayShort: { en: "replay", hi: "रीप्ले" },
+    replayNote: { en: "Not live: these buses were recorded on that day, at this time of day.", hi: "लाइव नहीं: ये बसें उसी दिन, इसी समय पर रिकॉर्ड की गई थीं।" },
+    replayCredit: { en: "Recorded positions: Delhi Open Transit Data", hi: "रिकॉर्ड की गई लोकेशन: Delhi Open Transit Data" },
     offlineLive: { en: "Live feed is off. Showing the timetable.", hi: "लाइव फ़ीड बंद है। समय-सारणी दिख रही है।" },
     demoOnly: {
       en: "This web demo has the trip planner only. At my stop runs from the code, with live buses.",
@@ -335,6 +339,18 @@
     return box;
   }
 
+  const MONTHS = {
+    en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    hi: ["जन॰", "फ़र॰", "मार्च", "अप्रैल", "मई", "जून", "जुला॰", "अग॰", "सित॰", "अक्तू॰", "नव॰", "दिस॰"],
+  };
+  function replayDate(d) {
+    const m = d && typeof d.replay_date === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.replay_date) : null;
+    if (!m) return null;
+    const mon = (hi() ? MONTHS.hi : MONTHS.en)[Number(m[2]) - 1];
+    return mon ? `${Number(m[3])} ${mon} ${m[1]}` : d.replay_date;
+  }
+  const isReplay = (d) => !!(d && d.live && d.live.status === "replay");
+
   function rowEl(r, stale) {
     const key = rowKey(r);
     const isLive = r.source === "live";
@@ -343,6 +359,7 @@
     const top = h("span", "srow-top", h("span", "route-pill", r.route), h("span", "srow-towards", towardsLine(towardsShort(r.towards))));
     const eta = h("span", "srow-eta", etaStr || "–");
     if (!isLive && r.time) eta.append(h("small", "srow-tag", tx("ttShort")));
+    if (isLive && isReplay(S.data)) eta.append(h("small", "srow-tag srow-tag--replay", tx("replayShort")));
     const main = h("button", "srow-main", top, eta, levelBlock(r));
     main.type = "button";
     const open = S.open.has(key);
@@ -369,7 +386,7 @@
 
   function groupBlock(kind, rows, stale, open, onToggle) {
     const isLive = kind === "live";
-    const title = isLive ? tx("liveNow") : tx("timetable");
+    const title = isLive ? (isReplay(S.data) ? tx("replayGroup") : tx("liveNow")) : tx("timetable");
     const count = String(rows.length);
     const sec = h("section", "grp grp--" + kind);
     const head = h("h3", "grp-h");
@@ -385,6 +402,7 @@
       sec.append(head);
     }
     if (!isLive && open) sec.append(h("p", "hint", tx("ttNote")));
+    if (isLive && isReplay(S.data)) sec.append(h("p", "hint", tx("replayNote")));
     if (!open) return sec;
     const showAll = S.more[kind];
     const shown = showAll ? rows : rows.slice(0, FIRST_N);
@@ -403,6 +421,10 @@
   function bannerFor(d, age) {
     const live = (d && d.live) || {};
     if (S.net === "down") return { cls: "warn", text: `${tx("netDown")} (${agoText(age)})` };
+    if (live.status === "replay") {
+      const dt = replayDate(d) || "";
+      return { cls: "replay", text: hi() ? `रीप्ले: ${dt} को रिकॉर्ड की गई असली बसें, इसी समय पर` : `Replay: real buses recorded on ${dt}, same time of day` };
+    }
     if (live.status === "offline") return { cls: "warn", text: tx("offlineLive") };
     if (live.status === "stale") {
       const m = Number.isFinite(live.feed_age_s) ? Math.max(1, Math.round(live.feed_age_s / 60)) : null;
@@ -514,7 +536,7 @@
 
     const credited = (d.notes || []).some((n) => /open transit data/i.test(n));
     ui.credit.hidden = credited || !all.some((r) => r.source === "live");
-    ui.credit.textContent = ui.credit.hidden ? "" : tx("liveCredit");
+    ui.credit.textContent = ui.credit.hidden ? "" : tx(isReplay(d) ? "replayCredit" : "liveCredit");
     paintPlanLink(stop.name);
   }
 

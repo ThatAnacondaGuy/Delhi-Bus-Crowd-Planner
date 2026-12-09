@@ -242,6 +242,7 @@ def client_with(paths, frames, clk=None):
     clk = clk or Clock()
     app = create_app(paths)
     app.state.live = LiveCache(Feed(frames, clk), now=clk)
+    app.state.replay = None
     return TestClient(app), app, clk
 
 
@@ -303,6 +304,7 @@ def test_api_timetable_when_the_feed_is_off(paths):
     app = create_app(paths)
     clk = Clock()
     app.state.live = LiveCache(boom, now=clk)
+    app.state.replay = None
     with TestClient(app) as c:
         j = c.get("/v1/stops/4/next").json()
     assert j["live"] == {"status": "offline", "feed_age_s": None}
