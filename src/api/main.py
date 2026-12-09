@@ -307,6 +307,7 @@ def create_app(paths: Paths | None = None) -> FastAPI:
 
     if FRONTEND.is_dir():
         app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
+    from src.api.stops import install; install(app)    # At my stop (track L)
     return app
 
 
