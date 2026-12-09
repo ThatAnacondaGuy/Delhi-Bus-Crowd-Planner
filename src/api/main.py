@@ -303,6 +303,8 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     def operator_page():
         return _page("operator.html", "Operator view")
 
+    from src.api.findings_api import router as _findings; app.include_router(_findings)    # /v1/findings (track O)
+
     if FRONTEND.is_dir():
         app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
     return app
