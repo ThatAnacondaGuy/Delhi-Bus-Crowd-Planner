@@ -11,7 +11,7 @@ Pictures used by the README, the technical note and the proposal.
 | `fig-travel-time-factor.svg` | Observed run time against the timetable, DTC and cluster, by hour. | `python docs/make_figures.py`, from `data/processed/planner/runtime_factors.parquet`. |
 | `fig-load-factor-bracket.svg` | Model load factor and full allocation against the published band. | `python docs/make_figures.py`, from `validation_report.json`. |
 | `fig-corridor-check.svg` | Corridor check against its chance baseline. | `python docs/make_figures.py`, from `validation_report.json`. |
-| `app-commuter-cp-to-anand-vihar.png`, `app-commuter-leave-later-mandi-house.png` | Commuter screen, 390 x 844 at 2x, on the full data. | Local server on the full data, Chrome in phone emulation (device scale 2), Connaught Place to ISBT Anand Vihar and Mandi House to Laxmi Nagar, weekday 18:00. |
+| `app-commuter-cp-to-anand-vihar.png`, `app-commuter-leave-later-chirag-delhi.png` | Commuter screen, 390 x 844 at 2x, on the full data. | Local server on the full data, Chrome in phone emulation (device scale 2), Connaught Place to ISBT Anand Vihar (weekday 18:00) and Chirag Delhi to Shivaji Stadium Terminal (weekday 09:00). |
 | `app-operator-view.png` | Operator view, 1440 x 900 at 2x. | Same local server, `/operator`. |
 
 Notes

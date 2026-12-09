@@ -531,9 +531,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter) 24px; }
 
 .view { padding-top: 14px; }
 .view-title { margin: 0 0 10px; font-size: 22px; font-weight: 700; line-height: 1.25; color: var(--maroon-deep); }
-.view-title:focus { outline: none; }
+.view-title:focus, .view-title:focus-visible { outline: none; box-shadow: none; }
 .home-title { margin: 6px 0 8px; font-size: 26px; font-weight: 700; line-height: 1.3; color: var(--maroon-deep); }
-.home-title:focus { outline: none; }
+.home-title:focus, .home-title:focus-visible { outline: none; box-shadow: none; }
 .home-sub { margin: 0 0 16px; color: var(--muted); font-size: 16px; }
 .honest { margin-top: 18px; padding: 10px 14px; background: #fff7dc; border: 1px solid #ecd990; border-radius: 14px; color: var(--ink); }
 .sub-h { margin: 14px 0 8px; font-size: 18px; font-weight: 700; color: var(--ink); }

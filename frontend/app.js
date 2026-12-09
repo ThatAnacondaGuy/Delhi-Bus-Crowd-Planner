@@ -118,7 +118,7 @@
     { from: "ISBT Anand Vihar", to: "Connaught Place", depart: "18:00", day: "weekday" },
     { from: "Connaught Place", to: "ISBT Anand Vihar", depart: "18:00", day: "weekday" },
     { from: "Ambedkar Nagar", to: "ITO", depart: "09:00", day: "weekday" },
-    { from: "Mandi House", to: "Laxmi Nagar", depart: "18:00", day: "weekday" },
+    { from: "Chirag Delhi", to: "Shivaji Stadium Terminal", depart: "09:00", day: "weekday" },
     { from: "Ambedkar Nagar", to: "AIIMS", depart: "09:00", day: "weekday" },
   ];
 

@@ -244,9 +244,24 @@
     return BASIS[basis].bins[BASIS[basis].bins.length - 1];
   }
 
+  // The map shows the busiest stretches only, so on the fixed scale nearly all of them are "crowded" and the colours say
+  // nothing. Colour by thirds of the stretches drawn instead, and say so in the legend.
+  const REL_BINS = [
+    { lv: "seats", label: "Lowest third of these stretches", weight: 2.5 },
+    { lv: "standing", label: "Middle third", weight: 2.5 },
+    { lv: "crowded", label: "Highest third of these stretches", weight: 3 },
+  ];
+  let relCuts = null;                  // [q1, q2] of the values drawn, set by drawCorridors
+
+  function relBin(v) {
+    if (v == null || Number.isNaN(v)) return null;
+    if (!relCuts) return binFor(state.basis, v);
+    return v <= relCuts[0] ? REL_BINS[0] : v <= relCuts[1] ? REL_BINS[1] : REL_BINS[2];
+  }
+
   function renderMapLegend() {
     const b = BASIS[state.basis];
-    legendInto($("map-legend"), b.bins.concat([{ lv: "no_data", label: "No data" }]));
+    legendInto($("map-legend"), (relCuts ? REL_BINS : b.bins).concat([{ lv: "no_data", label: "No data" }]));
   }
 
   // readable time labels under the slider: every six hours, placed where the thumb would sit
@@ -311,11 +326,14 @@
     const canvas = L.canvas({ padding: 0.4 });
     const key = state.basis;
     const group = [];
+    const vals = feats.map((f) => f.properties[key]).filter((v) => v != null && !Number.isNaN(v)).sort((x, y) => x - y);
+    relCuts = vals.length >= 9 ? [vals[Math.floor(vals.length / 3)], vals[Math.floor((2 * vals.length) / 3)]] : null;
+    renderMapLegend();
     // draw the quiet stretches first so the crowded ones sit on top
     const order = feats.slice().sort((a, b) => (a.properties[key] || 0) - (b.properties[key] || 0));
     for (const f of order) {
       const v = f.properties[key];
-      const bin = binFor(key, v);
+      const bin = relBin(v);
       const lv = bin ? bin.lv : "no_data";
       const layer = L.geoJSON(f, {
         renderer: canvas,
@@ -326,8 +344,12 @@
       group.push(layer);
     }
     if (!state.fitted && group.length) {
-      const bounds = L.featureGroup(group).getBounds();
-      if (bounds.isValid()) { state.map.fitBounds(bounds, { padding: [20, 20] }); state.fitted = true; }
+      // fit to the stretches inside Delhi's box: a few far-off points would otherwise zoom the map out to the region
+      const delhi = L.latLngBounds([28.40, 76.83], [28.90, 77.35]);
+      const inside = group.filter((g) => delhi.intersects(g.getBounds()));
+      const bounds = inside.length ? L.featureGroup(inside).getBounds() : delhi;
+      state.map.fitBounds(delhi.contains(bounds) ? bounds : delhi, { padding: [20, 20] });
+      state.fitted = true;
     }
     return { drawn: feats.length, total: (fc.features || []).length };
   }
@@ -345,7 +367,7 @@
       await ensureMap();
       if (id !== state.seq.map) return;
       const r = drawCorridors(L, fc);
-      $("map-sub").textContent = `${NUM.format(r.drawn)} corridor stretches at ${start} on a ${DAY_WORD[state.day]}, the ones with the most crowded rider-minutes first. Thicker lines are more crowded.${CD.static ? " The demo includes only the busiest stretches." : ""}`;
+      $("map-sub").textContent = `${NUM.format(r.drawn)} corridor stretches at ${start} on a ${DAY_WORD[state.day]}, the ones with the most crowded rider-minutes first. Colours compare these stretches with each other, in thirds; thicker lines are more crowded.${CD.static ? " The demo includes only the busiest stretches." : ""}`;
     } catch (e) {
       if (id !== state.seq.map) return;
       $("map-sub").textContent = `The corridor map could not load: ${e.message}.`;

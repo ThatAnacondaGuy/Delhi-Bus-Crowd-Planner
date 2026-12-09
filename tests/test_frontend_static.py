@@ -93,9 +93,9 @@ def test_base_size_and_tap_targets():
 
 def test_presets_in_order():
     js = text("app.js")
-    spots = [js.index(p) for p in ("ISBT Anand Vihar", "Ambedkar Nagar", "Mandi House")]
+    spots = [js.index(p) for p in ("ISBT Anand Vihar", "Ambedkar Nagar", "Chirag Delhi")]
     assert spots == sorted(spots)
-    assert js.count("Ambedkar Nagar") >= 2 and "AIIMS" in js and "Laxmi Nagar" in js
+    assert js.count("Ambedkar Nagar") >= 2 and "AIIMS" in js and "Shivaji Stadium Terminal" in js
 
 
 def test_hindi_labels_for_roles_and_buttons():

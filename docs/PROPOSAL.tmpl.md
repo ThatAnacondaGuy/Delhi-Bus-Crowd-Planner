@@ -17,7 +17,7 @@ Delhi riders choose buses by travel time alone, because no journey planner knows
 
 <div class="gallery">
 
-| <img src="assets/app-commuter-cp-to-anand-vihar.png" alt="Commuter screen with a Usually crowded chip and the crowded stretch named"> | <img src="assets/app-commuter-leave-later-mandi-house.png" alt="Commuter screen with a Leave later card"> | <img src="assets/app-operator-view.png" alt="Operator view: ranked extra trips and corridor map"> |
+| <img src="assets/app-commuter-cp-to-anand-vihar.png" alt="Commuter screen with a Usually crowded chip and the crowded stretch named"> | <img src="assets/app-commuter-leave-later-chirag-delhi.png" alt="Commuter screen with a Leave later card"> | <img src="assets/app-operator-view.png" alt="Operator view: ranked extra trips and corridor map"> |
 |:-:|:-:|:-:|
 | **For a rider.** Three options per trip: Fastest, Less crowded, Leave later. Each has a level (No crowd seen, Usually standing, Usually crowded or No data), the crowded stretch by name, and how sure we are. English and Hindi. | **Leave later.** Offered only when a later bus is in a better level, still runs, and our ranges for the two options do not overlap. A *Why?* sheet shows the people-on-board range against the bus's seats and rated total. | **For an operator.** The extra trips that take the most people out of crowded buses, a corridor map with a time slider and a route heat strip, with CSV export. |
 

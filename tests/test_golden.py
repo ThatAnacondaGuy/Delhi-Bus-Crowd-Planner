@@ -31,6 +31,10 @@ GOLDEN = {
     ("Mandi House", "Laxmi Nagar", "18:00", "weekday"): (
         ("Mandi House", "Laxmi Nagar X-ing"),
         [(["fastest"], "crowded", "rough")]),
+    ("Chirag Delhi", "Shivaji Stadium Terminal", "09:00", "weekday"): (          # the Leave later demo journey
+        ("Chirag Delhi", "Shivaji Stadium Terminal"),
+        [(["fastest"], "crowded", "rough"), (["less_crowded"], "standing", "rough"),
+         (["leave_later"], "standing", "rough")]),
     ("Ambedkar Nagar", "AIIMS", "09:00", "weekday"): (
         ("Ambedkar Nagar Terminal", "AIIMS"),
         [(["fastest"], "crowded", "rough"), (["less_crowded"], "standing", "rough")]),
