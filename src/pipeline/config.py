@@ -113,15 +113,20 @@ MIN_DAILY_TRIPS = 3
 NIGHT_START_H = 23
 NIGHT_END_H = 5
 
+# Evidence mask (team choices, not measurements): a stretch-window with fewer than T_SHOW tickets, or with no bus
+# that ran, is shown as No data; "firm" evidence needs at least T_FIRM tickets. See src/routing/evidence_mask.py.
+T_SHOW = 1
+T_FIRM = 6
+
 # Commuter copy (EN, HI)
 LEVEL_COPY: dict[str, tuple[str, str]] = {
-    "seats": ("Usually seats", "आमतौर पर सीट मिल जाती है"),
+    "seats": ("No crowd seen", "भीड़ नहीं दिखी"),
     "standing": ("Usually standing", "आमतौर पर खड़े होकर जाना पड़ता है"),
     "crowded": ("Usually crowded", "आमतौर पर भारी भीड़"),
     "no_data": ("No data", "जानकारी नहीं"),
 }
 EVIDENCE_COPY: dict[str, tuple[str, str]] = {
-    "many_tickets": ("Based on many tickets", "कई टिकटों पर आधारित"),
+    "many_tickets": ("Seen often in tickets", "टिकटों में अक्सर दिखा"),
     "rough": ("Rough guess", "अंदाज़ा (कम टिकट)"),
     "none": ("No data", "जानकारी नहीं"),
 }
