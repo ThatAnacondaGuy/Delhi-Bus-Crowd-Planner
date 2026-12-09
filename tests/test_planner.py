@@ -196,7 +196,7 @@ def test_leave_later_offered_when_whole_range_is_seats(make):
     assert later is not None and later["roles"] == ["leave_later"]
     assert later["depart"] == "08:20"
     assert later["headline"]["level"] == "seats"
-    assert later["tradeoff"].startswith("Leave 08:20 · usually seats · arrive ")
+    assert later["tradeoff"].startswith("Leave 08:20 · no crowd seen · arrive ")
     assert later["tradeoff"].endswith(later["arrive"])
 
 

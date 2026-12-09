@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.pipeline.config import WINDOWS
 from src.pipeline.db import connect
 from src.pipeline.paths import Paths
+from src.routing.evidence_mask import mask_frame
 from src.routing.planner import PlaceNotFound, Planner
 
 FRONTEND = Paths.default().repo / "frontend"
@@ -224,6 +225,8 @@ def create_app(paths: Paths | None = None) -> FastAPI:
             sql += " AND window_start_min = ?"
             args.append(w)
         df = s.query(sql + " ORDER BY window_start_min, seq", args)
+        if not df.empty:
+            df = mask_frame(df)          # no level where no bus ran or no ticket was seen; firm needs T_FIRM tickets
         if df.empty:
             at = f" at {_hhmm(w)}" if w is not None else ""
             raise HTTPException(404, f"No crowding data for route {q.route_id} on a {q.day}{at}")
@@ -240,6 +243,8 @@ def create_app(paths: Paths | None = None) -> FastAPI:
         df = s.query(f"""SELECT * FROM read_parquet('{s.file("stretch_crowding.parquet")}')
                          WHERE from_stop_id = ? AND to_stop_id = ? AND day_type = ?
                          ORDER BY window_start_min, route_id""", [q.from_, q.to, q.day])
+        if not df.empty:
+            df = mask_frame(df)
         if df.empty:
             raise HTTPException(404, f"No crowding data between stops {q.from_} and {q.to} on a {q.day}")
         windows = [{"start": _hhmm(w), "routes": [dict(route_id=int(r.route_id), route=r.short_name, **_stretch(r))

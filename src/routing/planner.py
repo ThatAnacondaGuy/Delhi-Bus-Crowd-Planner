@@ -958,8 +958,9 @@ class Planner:
         if roles == ["fastest", "less_crowded"]:
             return "Fastest and least crowded"
         if roles == ["leave_later"]:
-            word = {"seats": "seats", "standing": "standing", "crowded": "crowded"}[head["level"]]
-            return f"Leave {_hhmm(t['dep'])} · usually {word} · arrive {_hhmm(t['arrive'])}"
+            word = {"seats": "no crowd seen", "standing": "usually standing",
+                    "crowded": "usually crowded"}[head["level"]]          # never promise a seat
+            return f"Leave {_hhmm(t['dep'])} · {word} · arrive {_hhmm(t['arrive'])}"
         extra = minutes - fast_minutes
         lead = f"+{extra} min" if extra > 0 else "Same time"
         c, s = t["tally"]

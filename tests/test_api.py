@@ -222,3 +222,34 @@ def test_crowding_without_window_returns_all_windows(client):
 def test_stretch_rows_carry_buses_and_their_source(client):
     s = client.get("/v1/crowding", params={"route_id": 101, "day": "weekday", "window": "08:00"}).json()["stretches"][0]
     assert s["buses"] == 4.0 and s["bus_source"] == "gps"
+
+
+def test_crowding_endpoints_apply_the_evidence_mask(toy, tmp_path):
+    """Cells with no ticket or no bus that ran carry no level; firm evidence needs T_FIRM tickets."""
+    import dataclasses
+    import shutil
+    from src.pipeline.config import T_FIRM
+    proc = tmp_path / "p"
+    shutil.copytree(toy.processed, proc)
+    sc = pd.read_parquet(proc / "stretch_crowding.parquet")
+    sc["level"], sc["evidence"] = "crowded", "many_tickets"
+    sc["tickets"], sc["buses"] = T_FIRM, 4.0
+    first = sc.window_start_min == 480
+    sc.loc[first & (sc.seq == 1), "tickets"] = 0                  # no ticket seen
+    sc.loc[first & (sc.seq == 2), "buses"] = 0.0                  # no bus ran
+    sc.loc[first & (sc.seq == 3), "tickets"] = T_FIRM - 1         # shown, never firm
+    sc.to_parquet(proc / "stretch_crowding.parquet", index=False)
+    with TestClient(create_app(dataclasses.replace(toy, processed=proc))) as c:
+        r = c.get("/v1/crowding", params={"route_id": 101, "day": "weekday", "window": "08:00"}).json()
+        by = {s["seq"]: s for s in r["stretches"]}
+        for seq in (1, 2):
+            assert by[seq]["level"] == "no_data" and by[seq]["evidence"] == "none" and by[seq]["people"] == [None] * 3
+        assert by[3]["level"] == "crowded" and by[3]["evidence"] == "rough"
+        assert by[4]["level"] == "crowded" and by[4]["evidence"] == "many_tickets"
+        every = c.get("/v1/crowding", params={"route_id": 101, "day": "weekday"}).json()
+        assert not any(s["evidence"] == "many_tickets" and s["seq"] == 3 and w["start"] == "08:00"
+                       for w in every["windows"] for s in w["stretches"])
+        rs = c.get("/v1/crowding/stretch", params={"from": by[1]["from_stop_id"], "to": by[1]["to_stop_id"],
+                                                    "day": "weekday"}).json()
+        first_w = [w for w in rs["windows"] if w["start"] == "08:00"][0]["routes"]
+        assert all(x["level"] == "no_data" for x in first_w)
