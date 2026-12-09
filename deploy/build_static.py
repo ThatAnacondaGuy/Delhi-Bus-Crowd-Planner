@@ -52,7 +52,7 @@ DEMO_PLACES = ("ISBT Anand Vihar", "Connaught Place", "Ambedkar Nagar", "ITO", "
 EXTRA_PLACES = ("Lajpat Nagar", "Rajouri Garden", "Hauz Khas", "Nangloi", "Jhandewalan", "Old Delhi Railway Station",
                 "Jama Masjid", "Peeragarhi", "Nizamuddin Railway Station", "Azadpur Terminal")
 PAGES = ("index.html", "operator.html")
-ASSETS = ("app.css", "app.js", "operator.css", "operator.js", "data.js")
+ASSETS = ("app.css", "app.js", "common.js", "stop.css", "stop.js", "operator.css", "operator.js", "data.js")
 
 
 def slug(name: str) -> str:
