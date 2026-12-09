@@ -5,7 +5,7 @@
    - keeps a copy of the app shell (the two pages, their scripts and styles) so the app opens with no signal;
    - keeps the last answer of the read-only result endpoints (plan, At my stop rows, findings, operator tables), so the
      last results you looked at can be shown again offline;
-   - always asks the network first. A saved answer is used only when the network fails or is very slow, and it is then
+   - always asks the network first. A saved answer is used only when the network fails, or is very slow and a saved answer exists, and it is then
      stamped (X-Served-Offline, X-Saved-At) so the screens can say "Offline - showing saved results" and how old it is.
    It never saves rider reports (POST is not touched), nor "stops near me" (that URL carries your position), and it does
    not keep map tiles. Open any page with ?nosw=1 to switch it off and clear what it saved. */
@@ -51,23 +51,27 @@ async function networkFirst(request, kind) {
   const url = new URL(request.url);
   const key = cacheKey(url, kind);
   const cache = await caches.open(kind === "api" ? RESULTS : SHELL);
-  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const saved = await cache.match(key).catch(() => undefined);
+  // The timer only races the network when there is a saved copy to fall back on. With none, a slow answer (a waking
+  // server, slow mobile data, a big file) is waited for instead of being turned into an error.
+  const ctl = saved && typeof AbortController === "function" ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), NETWORK_WAIT_MS) : null;
   try {
     const res = await fetch(request, ctl ? { signal: ctl.signal } : undefined);
     if (timer) clearTimeout(timer);
     if (res && res.ok && res.status === 200) {
-      const copy = await stamped(res.clone(), { "X-Saved-At": String(Date.now()) });
-      await cache.delete(key);
-      await cache.put(key, copy);
-      if (kind === "api") await trim(cache);
+      // saving is best effort: a full disk or private mode must never fail a request that succeeded
+      try {
+        const copy = await stamped(res.clone(), { "X-Saved-At": String(Date.now()) });
+        await cache.put(key, copy);
+        if (kind === "api") await trim(cache);
+      } catch (e) { /* not saved */ }
     }
     return res;
   } catch (err) {
     if (timer) clearTimeout(timer);
-    const hit = await cache.match(key);
-    if (!hit) throw err;
-    return kind === "api" ? stamped(hit, { "X-Served-Offline": "1" }) : hit;
+    if (!saved) throw err;
+    return kind === "api" ? stamped(saved, { "X-Served-Offline": "1" }) : saved;
   }
 }
 
@@ -100,4 +104,4 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function" &
   });
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { classify, cacheKey, API_KEEP, RESULT_MAX, VERSION };
+if (typeof module !== "undefined" && module.exports) module.exports = { classify, cacheKey, networkFirst, API_KEEP, RESULT_MAX, VERSION };

@@ -495,6 +495,73 @@ def node_sw(expr: str):
     return json.loads(out.stdout)
 
 
+def run_sw_scenario(body: str):
+    """Run `networkFirst` under node with a fake cache and fetch; `body` is JS that ends by printing a JSON result."""
+    pre = """
+    const c = require(%s);
+    class Cache { constructor(o){ this.m = new Map(); this.failPut = !!(o && o.failPut); this.deleted = 0; }
+      async match(k){ return this.m.get(k); }
+      async put(k, v){ if (this.failPut) throw new Error("quota"); this.m.set(k, v); }
+      async delete(k){ this.deleted++; return this.m.delete(k); }
+      async keys(){ return [...this.m.keys()]; } }
+    let cache = new Cache();
+    globalThis.caches = { open: async () => cache };
+    const req = { url: "http://x.test/v1/plan?a=1" };
+    const ok = (t) => new Response(t, { status: 200 });
+    (async () => { %s })().then((v) => console.log(JSON.stringify(v)));
+    """ % (json.dumps(str(FRONT / "sw.js")), body)
+    out = subprocess.run([NODE, "-e", pre], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_sw_waits_for_a_slow_answer_when_nothing_is_saved():
+    # no saved copy: the 8 s race is off, so a slow success is returned
+    r = run_sw_scenario("""
+      const slow = (_, o) => new Promise((res, rej) => {
+        if (o && o.signal) o.signal.addEventListener("abort", () => rej(new Error("aborted")));
+        setTimeout(() => res(ok("late")), 150); });
+      globalThis.fetch = slow;
+      const res = await c.networkFirst(req, "api");
+      return { status: res.status, body: await res.text(), raced: false };
+    """)
+    assert r["status"] == 200 and r["body"] == "late"
+
+
+def test_sw_serves_the_saved_copy_when_the_network_fails_and_never_caches_errors():
+    r = run_sw_scenario("""
+      globalThis.fetch = async () => ok("fresh");
+      await c.networkFirst(req, "api");
+      globalThis.fetch = async () => { throw new TypeError("offline"); };
+      const off = await c.networkFirst(req, "api");
+      globalThis.fetch = async () => new Response("boom", { status: 500 });
+      const bad = await c.networkFirst(req, "api");
+      return { off: await off.text(), hdr: off.headers.get("X-Served-Offline"), bad: bad.status, kept: [...cache.m.keys()].length };
+    """)
+    assert r == {"off": "fresh", "hdr": "1", "bad": 500, "kept": 1}
+
+
+def test_sw_without_a_saved_copy_rethrows_the_network_error():
+    r = run_sw_scenario("""
+      globalThis.fetch = async () => { throw new TypeError("offline"); };
+      try { await c.networkFirst(req, "api"); return "no"; } catch (e) { return e.message; }
+    """)
+    assert r == "offline"
+
+
+def test_sw_a_failed_save_neither_fails_the_request_nor_drops_the_old_copy():
+    r = run_sw_scenario("""
+      globalThis.fetch = async () => ok("old");
+      await c.networkFirst(req, "api");
+      cache.failPut = true;
+      globalThis.fetch = async () => ok("new");
+      const res = await c.networkFirst(req, "api");
+      const kept = await (await cache.match([...cache.m.keys()][0])).text();
+      return { status: res.status, body: await res.text(), kept, deleted: cache.deleted };
+    """)
+    assert r == {"status": 200, "body": "new", "kept": "old", "deleted": 0}
+
+
 def test_comfort_chips_use_the_four_profiles_and_ask_the_planner():
     js, com, html = text("app.js"), text("common.js"), text("index.html")
     for key in ("seat", "night", "elderly", "ac"):

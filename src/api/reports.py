@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
+import os
 import secrets
 import sqlite3
 import threading
@@ -29,7 +31,9 @@ router = APIRouter()
 IST = timezone(timedelta(hours=5, minutes=30))
 LEVELS = ("seats", "standing", "packed")
 STOP_RE = r"^[A-Za-z0-9_.\-]{1,40}$"
-ROUTE_RE = r"^[A-Za-z0-9\-]{1,20}$"
+# real route short names include _ ( ) + . / and spaces and run to ~80 characters (e.g. "D-1101(+)UP", "985_DOWN");
+# the planner check in _known() decides whether the route really calls at the stop
+ROUTE_RE = r"^[A-Za-z0-9_()+./ \-]{1,80}$"
 LABEL = "Rider reports (not in the model)"
 STORAGE_NOTE = "Kept on this server only, and may be cleared when it restarts."
 PER_CLIENT_PER_HOUR = 12           # reports from one client in any 60 minutes
@@ -137,13 +141,35 @@ class ReportStore:
                 "day": day, "scope": "today", "label": LABEL, "note": STORAGE_NOTE}
 
 
+def _addr(text: str):
+    try:
+        return ipaddress.ip_address(text)
+    except ValueError:
+        return None
+
+
 def client_ip(request: Request) -> str:
-    """The address behind the proxy: the last X-Forwarded-For entry (the one our own proxy added), else the socket."""
-    xff = request.headers.get("x-forwarded-for", "")
-    parts = [p.strip() for p in xff.split(",") if p.strip()]
-    if parts:
-        return parts[-1][:64]
-    return request.client.host if request.client else "unknown"
+    """The address the rate limits are keyed on.
+
+    X-Forwarded-For is believed only when the socket peer is itself a proxy on a private network (not a public address
+    and not loopback), otherwise any client could rotate the header to dodge the limits. Then the entries are read from
+    the right, skipping private hops, and the first public one is the client: entries added by a caller on the left
+    cannot override it, and an extra internal proxy hop does not collapse everyone into one bucket.
+    REPORTS_TRUST_XFF=1 always believes the header's last entry (when the host's proxy is known to set it); 0 never does.
+    """
+    peer = request.client.host if request.client else "unknown"
+    mode = os.environ.get("REPORTS_TRUST_XFF", "").strip()
+    pa = _addr(peer)
+    trust = mode == "1" or (mode != "0" and pa is not None and not pa.is_global and not pa.is_loopback)
+    if trust:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        for p in reversed(parts):
+            a = _addr(p)
+            if a is not None and (a.is_global or mode == "1"):
+                return p[:64]
+        if mode == "1" and parts:
+            return parts[-1][:64]
+    return peer[:64]
 
 
 def store(request: Request) -> ReportStore:

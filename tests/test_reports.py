@@ -25,12 +25,12 @@ class Clock:
 @pytest.fixture
 def env(toy, tmp_path):  # noqa: F811
     clock = Clock()
-    with TestClient(create_app(toy)) as c:
+    with TestClient(create_app(toy), client=("10.9.0.2", 5000)) as c:      # the socket peer is a private-network proxy
         c.app.state.reports = ReportStore(tmp_path / "local" / "reports.sqlite", now=clock)
         yield c, clock, tmp_path / "local" / "reports.sqlite"
 
 
-def post(c, body=GOOD, ip="10.0.0.1"):
+def post(c, body=GOOD, ip="8.8.0.1"):
     return c.post("/v1/reports", json=body, headers={"x-forwarded-for": ip})
 
 
@@ -41,8 +41,8 @@ def test_post_stores_and_summary_counts_by_level(env):
     j = r.json()
     assert j["ok"] is True and j["count_today"] == 1
     assert "not in the model" in j["label"] and "restarts" in j["note"]
-    assert post(c, {**GOOD, "level": "seats"}, ip="10.0.0.2").json()["count_today"] == 2
-    assert post(c, {**GOOD, "level": "packed"}, ip="10.0.0.3").json()["count_today"] == 3
+    assert post(c, {**GOOD, "level": "seats"}, ip="8.8.0.2").json()["count_today"] == 2
+    assert post(c, {**GOOD, "level": "packed"}, ip="8.8.0.3").json()["count_today"] == 3
     s = c.get("/v1/reports/summary", params={"stop_id": "4", "route": "101UP"}).json()
     assert s["count"] == 3 and s["by_level"] == {"seats": 1, "standing": 0, "packed": 2}
     assert s["last_at"].startswith("2026-12-09T18:00:00") and s["scope"] == "today"
@@ -80,7 +80,7 @@ def test_route_is_stored_in_the_planners_spelling(env):
     ({"stop_id": "4", "level": "packed"}, 422),
     ({"stop_id": "", "route": "101UP", "level": "packed"}, 422),
     ({"stop_id": "4; DROP TABLE reports", "route": "101UP", "level": "packed"}, 422),
-    ({"stop_id": "4", "route": "101 UP" * 5, "level": "packed"}, 422),
+    ({"stop_id": "4", "route": "1" * 81, "level": "packed"}, 422),
     ({"stop_id": "4", "route": "101UP", "level": "packed", "note": "hi"}, 422),
     ({"stop_id": "4", "route": "<b>", "level": "packed"}, 422),
     ({"stop_id": "nope", "route": "101UP", "level": "packed"}, 404),       # no such stop
@@ -105,7 +105,7 @@ def test_the_same_client_cannot_repeat_a_report_for_ten_minutes(env):
     assert post(c).status_code == 200
     r = post(c)
     assert r.status_code == 429 and int(r.headers["retry-after"]) > 0 and "already" in r.json()["detail"]
-    assert post(c, ip="10.0.0.9").status_code == 200                    # another client is unaffected
+    assert post(c, ip="8.8.0.9").status_code == 200                    # another client is unaffected
     clock.t += reports.SAME_BUS_GAP_S + 1
     assert post(c).status_code == 200
     assert c.get("/v1/reports/summary", params={"stop_id": "4"}).json()["count"] == 3
@@ -133,12 +133,12 @@ def test_daily_cap_bounds_the_file(env, monkeypatch):
 
 def test_the_address_is_never_stored_and_hashes_differ_by_day(env):
     c, clock, db = env
-    post(c, ip="203.0.113.77")
+    post(c, ip="93.184.216.77")
     clock.t += 86400
-    post(c, ip="203.0.113.77")
+    post(c, ip="93.184.216.77")
     con = sqlite3.connect(db)
     raw = db.read_bytes()
-    assert b"203.0.113.77" not in raw and b"203.0.113" not in raw
+    assert b"93.184.216.77" not in raw and b"93.184.216" not in raw
     cols = [r[1] for r in con.execute("PRAGMA table_info(reports)")]
     assert cols == ["id", "ts", "day", "stop_id", "route", "level", "client"]
     hashes = [r[0] for r in con.execute("SELECT client FROM reports ORDER BY id")]
@@ -153,13 +153,54 @@ def test_hashes_use_a_persisted_random_key(tmp_path):
     assert a.client_hash("1.2.3.4", "2026-12-09") != d.client_hash("1.2.3.4", "2026-12-09")
 
 
-def test_the_last_forwarded_address_is_the_client(env):
+def test_the_proxy_added_address_is_the_client_and_left_entries_cannot_override_it(env):
     c, _, _ = env
-    spoof = {"x-forwarded-for": "9.9.9.9, 10.0.0.1"}
+    spoof = {"x-forwarded-for": "1.2.3.4, 9.9.9.9, 10.9.0.7"}      # 10.9.0.7: an internal hop, skipped
     assert c.post("/v1/reports", json=GOOD, headers=spoof).status_code == 200
-    # the spoofed first entry changes nothing: the proxy-added last entry is what is limited
-    again = {"x-forwarded-for": "8.8.8.8, 10.0.0.1"}
+    again = {"x-forwarded-for": "5.6.7.8, 9.9.9.9"}
     assert c.post("/v1/reports", json=GOOD, headers=again).status_code == 429
+
+
+def _peer(toy, host):  # noqa: F811
+    return TestClient(create_app(toy), client=(host, 5000))
+
+
+@pytest.mark.parametrize("peer", ["127.0.0.1", "8.8.4.4", "testclient"])
+def test_forwarded_header_is_ignored_unless_the_peer_is_a_private_proxy(toy, tmp_path, peer):  # noqa: F811
+    with _peer(toy, peer) as c:
+        c.app.state.reports = ReportStore(tmp_path / "local" / "reports.sqlite", now=Clock())
+        assert post(c, ip="8.8.0.1").status_code == 200
+        # rotating the header buys nothing: still the same device, so the same-bus gap applies
+        assert post(c, ip="8.8.0.2").status_code == 429
+
+
+def test_trust_override(toy, tmp_path, monkeypatch):  # noqa: F811
+    with _peer(toy, "127.0.0.1") as c:
+        c.app.state.reports = ReportStore(tmp_path / "local" / "reports.sqlite", now=Clock())
+        monkeypatch.setenv("REPORTS_TRUST_XFF", "1")
+        assert post(c, ip="8.8.0.1").status_code == 200
+        assert post(c, ip="8.8.0.2").status_code == 200
+        monkeypatch.setenv("REPORTS_TRUST_XFF", "0")
+        assert post(c, ip="8.8.0.3").status_code == 200       # keyed on the peer now
+        assert post(c, ip="8.8.0.4").status_code == 429
+
+
+REAL_ROUTES = ["985_DOWN", "CBD2(+)UP", "D-1101(+)UP", "NS-12(NS)UP", "A" * 60,
+               "ANDHERIA BAGH MORE / CHHATARPUR METRO STATION  UP", "RL-77.1"]
+
+
+@pytest.mark.parametrize("name", REAL_ROUTES)
+def test_real_route_short_names_pass_validation(env, name):
+    c, _, _ = env
+    # unknown to the toy planner: a 404 from the planner check, not a 422 from the pattern
+    assert post(c, {**GOOD, "route": name}).status_code == 404
+    assert c.get("/v1/reports/summary", params={"stop_id": "4", "route": name}).status_code == 200
+
+
+@pytest.mark.parametrize("name", ["<b>", "a;b", "x'y", "a" * 81, "", "a\nb", "a%b"])
+def test_route_names_with_odd_characters_are_rejected(env, name):
+    c, _, _ = env
+    assert post(c, {**GOOD, "route": name}).status_code == 422
 
 
 def test_reports_never_reach_the_model_or_the_crowding_answers(env):
@@ -167,7 +208,7 @@ def test_reports_never_reach_the_model_or_the_crowding_answers(env):
     before = (c.get("/v1/crowding", params={"route_id": 101, "day": "weekday", "window": "08:00"}).json(),
               c.get("/v1/stops/4/next", params={"at": "08:30", "day": "weekday"}).json()["rows"])
     for i, lv in enumerate(("packed", "packed", "packed", "seats")):
-        post(c, {**GOOD, "level": lv}, ip=f"10.1.0.{i}")
+        post(c, {**GOOD, "level": lv}, ip=f"8.8.1.{i}")
     after = (c.get("/v1/crowding", params={"route_id": 101, "day": "weekday", "window": "08:00"}).json(),
              c.get("/v1/stops/4/next", params={"at": "08:30", "day": "weekday"}).json()["rows"])
     assert before == after
