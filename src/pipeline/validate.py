@@ -1396,7 +1396,7 @@ def render_md(rep: dict) -> str:
            [(x["route"], x["operator"], x["cells"], _pct(x["share_over_crush"]), _num(x["e_r"], 1),
              _num(x["buses"], 1), x["suspected_cause"]) for x in oc["top_routes"]]))
     a("\n### Level shares by hour band (share of scheduled bus-km)\n")
-    a(_tbl(["Day", "Band", "Usually seats", "Usually standing", "Usually crowded", "No data"],
+    a(_tbl(["Day", "Band", "No crowd seen", "Usually standing", "Usually crowded", "No data"],
            [(x["day_type"], x["band"], _pct(x["seats"]), _pct(x["standing"]), _pct(x["crowded"]), _pct(x["no_data"]))
             for x in dg["level_shares"]["by_band"]]))
     rs = dg["resolution_below_80"]

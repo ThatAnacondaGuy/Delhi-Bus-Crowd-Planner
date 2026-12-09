@@ -16,7 +16,7 @@
   const EVIDENCE = {
     firm: { en: "Seen often in tickets", hi: "टिकटों में अक्सर दिखा" },
     many_tickets: { en: "Seen often in tickets", hi: "टिकटों में अक्सर दिखा" },
-    rough: { en: "Rough guess", hi: "अंदाज़ा (कम टिकट)" },
+    rough: { en: "Rough guess", hi: "अंदाज़ा" },
     none: { en: "No record", hi: "रिकॉर्ड नहीं" },
   };
   const NO_RECORD = {

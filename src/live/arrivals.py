@@ -2,8 +2,9 @@
 stop, then add the planner's own run times (the Clock's hour factors) from the bus to the stop.
 
 The feed has no stop id, speed or load, so everything here is "position along the route plus our run-time
-clock". Bands (not single minutes) reflect the 5 Dec backtest on recorded positions: under 8 minutes the
-80th-percentile error was about 2 minutes, 8 to 15 about 4.5, 15 to 30 about 6.5, beyond that wider.
+clock". Bands (not single minutes) use the 5 Dec backtest on recorded positions as their half-width: the
+80th-percentile error was about 2.2 minutes under 8 minutes out, 4.5 for 8 to 15, 6.5 for 15 to 30, and about
+16.5 beyond 30. Beyond 30 minutes we do not show a live arrival at all (the stop shows the timetable instead).
 """
 from __future__ import annotations
 
@@ -21,10 +22,10 @@ TERMINAL_M = 150.0            # within this of the route's first stop: "waiting 
 MIN_SPAN_S = 60.0             # history this long is needed to judge movement
 MIN_PROGRESS_M = 40.0         # forward progress along the route over that history
 MAX_BUS_AGE_S = 300.0         # an older position is not used for minutes
-MAX_ETA_MIN = 60.0
-BAND_FLOOR_MIN = 1.5
-BAND_SHARE = 0.30
-BAND_CAP_MIN = 15.0
+MAX_ETA_MIN = 30.0            # farther out, the backtest error (about 16 min) is too wide to call it an arrival time
+# half-width of the band: (eta below this many minutes, 80th-percentile absolute error in the backtest)
+BAND_HALF_WIDTH = ((8.0, 2.2), (15.0, 4.5), (30.0, 6.5))
+BAND_BEYOND_MIN = 16.5
 K = 111_320.0
 
 
@@ -95,8 +96,9 @@ class RouteGeom:
 
 
 def band(eta_min: float) -> tuple[int, int]:
-    """(lo, hi) whole minutes around a point estimate; never below 1, never narrower than 1 minute."""
-    hw = min(BAND_CAP_MIN, max(BAND_FLOOR_MIN, BAND_SHARE * eta_min))
+    """(lo, hi) whole minutes around a point estimate; never below 1, never narrower than 1 minute. The half-width
+    is the backtest's 80th-percentile error for that distance."""
+    hw = next((w for limit, w in BAND_HALF_WIDTH if eta_min < limit), BAND_BEYOND_MIN)
     lo = max(1, _r(eta_min - hw))
     return lo, max(lo + 1, _r(eta_min + hw))
 

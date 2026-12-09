@@ -12,7 +12,7 @@ COPY = [("No crowd seen", "भीड़ नहीं दिखी"),
         ("Usually crowded", "आमतौर पर भारी भीड़"),
         ("No data", "जानकारी नहीं"),
         ("Seen often in tickets", "टिकटों में अक्सर दिखा"),
-        ("Rough guess", "अंदाज़ा (कम टिकट)"),
+        ("Rough guess", "अंदाज़ा"),
         ("Full buses may not stop", "भरी बस शायद न रुके")]
 CREDIT = "Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing."
 
@@ -192,8 +192,9 @@ def test_operator_day_switch_defaults_weekday_and_slider_steps():
 
 def test_operator_legends_pair_words_with_colour():
     js, html = optext("operator.js"), optext("operator.html")
-    for word in ("Seats", "Standing", "Crowded", "No data"):
+    for word in ("No crowd seen", "Standing", "Crowded", "No data"):
         assert word in js, word
+    assert "Seats:" not in js and "seats are usually free" not in js.lower()
     assert "aria-label" in js                                        # heat-strip cells carry a text label
     assert "buses that ran" in (js + html).lower() and "estimate" in js.lower()
 
@@ -356,8 +357,10 @@ def test_level_colours_stay_inside_cards():
 
 def test_no_seat_selling_copy_anywhere():
     allt = everything() + "\n" + "\n".join((FRONT / n).read_text(encoding="utf-8") for n in ("operator.html", "operator.js", "data.js"))
-    for banned in ("शायद सीट", "Probably seats", "Usually seats", "आमतौर पर सीट", "Based on many tickets", "chance of a seat"):
-        assert banned not in allt, banned
+    low = allt.lower()
+    for banned in ("शायद सीट", "Probably seats", "Usually seats", "आमतौर पर सीट", "Based on many tickets", "chance of a seat",
+                   "seats are usually free"):
+        assert banned.lower() not in low, banned
     assert "green" not in text("app.css").lower() and "green" not in text("stop.css").lower()
     assert re.search(r"--seats:\s*#0f766e", text("app.css"))            # teal, as before; not a green "go" colour
     assert "Your least crowded option" in text("app.js")

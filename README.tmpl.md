@@ -24,7 +24,7 @@
     <td align="center" width="62%"><img src="docs/assets/app-operator-view.png" alt="Operator view: ranked extra trips, corridor map with a time slider and route heat strip" width="520"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Commuter screen, Leave later.</b> The fastest bus is usually crowded; a bus 20 minutes later is usually standing, on a trip of the same length. Offered only when our ranges for the two options do not overlap; otherwise we say they are about the same.</sub></td>
+    <td align="center"><sub><b>Commuter screen, Leave later.</b> The fastest bus is usually crowded; a bus 20 minutes later is usually standing, on a trip of the same length. Offered only when our ranges for the two options do not overlap; where they overlap, no trade-off is offered and only the Fastest card is shown.</sub></td>
     <td align="center"><sub><b>Operator view.</b> Where one extra trip takes the most people out of crowded buses.</sub></td>
   </tr>
 </table>
@@ -98,9 +98,9 @@ Every level is a word, dots and a colour, never colour alone, and each one comes
 | ●●● **Usually crowded** | more people than the bus is rated to carry | आमतौर पर भारी भीड़ |
 | ○○○ **No data** | no usable record for this stretch at this hour: no ticket seen, or no bus that ran; never shown as comfortable | जानकारी नहीं |
 
-Each card also says **Seen often in tickets** (टिकटों में अक्सर दिखा) or **Rough guess** (अंदाज़ा (कम टिकट)), names the crowded stretch, and offers three roles: **Fastest**, **Less crowded** and **Leave later**. A **Why?** sheet shows the people-on-board range against the bus's seats and rated total, and says plainly that the data is app tickets, scaled up.
+Each card also says **Seen often in tickets** (टिकटों में अक्सर दिखा) or **Rough guess** (अंदाज़ा), names the crowded stretch, and offers three roles: **Fastest**, **Less crowded** and **Leave later**. A **Why?** sheet shows the people-on-board range against the bus's seats and rated total, and says plainly that the data is app tickets, scaled up.
 
-**Two rules keep the chips honest.** A stretch at an hour with no bus that ran, or with no ticket seen, is **No data**, never "no crowd seen": a quiet count with no rider behind it says nothing. And "Seen often in tickets" needs at least {{mask_t_firm}} tickets behind the cell; with fewer, the card says Rough guess. After these rules {{mask_no_data_after:.0%}} of the stretch-half-hours in our table are No data (it was {{mask_no_data_before:.0%}} before), {{mask_firm_after:.1%}} are firm and the rest, {{mask_rough_after:.0%}}, are a rough guess. The same rule on the offers: **Less crowded** and **Leave later** appear only when the better option's range sits clearly below the fastest option's; where the two ranges overlap the card says they are about the same.
+**Two rules keep the chips honest.** A stretch at an hour with no bus that ran, or with no ticket seen, is **No data**, never "no crowd seen": a quiet count with no rider behind it says nothing. And "Seen often in tickets" needs at least {{mask_t_firm}} tickets behind the cell; with fewer, the card says Rough guess. After these rules {{mask_no_data_after:.0%}} of the stretch-half-hours in our table are No data (it was {{mask_no_data_before:.0%}} before), {{mask_firm_after:.1%}} are firm and the rest, {{mask_rough_after:.0%}}, are a rough guess. The same rule on the offers: **Less crowded** and **Leave later** appear only when the better option's range sits clearly below the fastest option's; where the two ranges overlap, the options are treated as about the same and only the Fastest card is shown.
 
 ## What makes it trustworthy
 

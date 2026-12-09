@@ -342,9 +342,9 @@ const S5e: React.FC = () => {
         <Head text="Each card says how sure we are" />
       </Slot>
       <Slot from={at(14) + 16} to={at(16) - 6} top={420}>
-        <EvidencePill en="Rough guess" hi="अंदाज़ा (कम टिकट)" glow={rough} />
+        <EvidencePill en="Rough guess" hi="अंदाज़ा" glow={rough} />
         <div style={{ height: 18 }} />
-        <EvidencePill en="Based on many tickets" hi="कई टिकटों पर आधारित" glow={0} />
+        <EvidencePill en="Seen often in tickets" hi="टिकटों में अक्सर दिखा" glow={0} />
       </Slot>
       <Slot from={at(16) - 2} to={famAt} top={420}>
         <Verdict role="Too little data?" level="no_data" at={at(16) + 8} />

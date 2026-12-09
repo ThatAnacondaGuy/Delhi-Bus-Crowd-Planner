@@ -17,12 +17,12 @@
   const DAY_WORD = { weekday: "weekday", weekend: "weekend" };
 
   const LEVEL = {
-    seats: { word: "Seats", glyph: "○", color: "#0f766e" },
+    seats: { word: "No crowd seen", glyph: "○", color: "#0f766e" },
     standing: { word: "Standing", glyph: "◐", color: "#b45309" },
     crowded: { word: "Crowded", glyph: "●", color: "#8f1d1d" },
     no_data: { word: "No data", glyph: "·", color: "#5f6670" },
   };
-  const EVIDENCE = { many_tickets: "based on many tickets", rough: "rough guess (few tickets)", none: "no data" };
+  const EVIDENCE = { many_tickets: "seen often in tickets", rough: "rough guess", none: "no record" };
   const FLAG_WORDS = {
     scaled_to_capacity: "scaled to bus capacity (high app use)",
     low_app_use: "low app use",
@@ -580,7 +580,7 @@
     heatEl.addEventListener("keydown", onHeatKey);
     heatEl.addEventListener("focusin", (ev) => { const td = ev.target.closest && ev.target.closest("td.op-cell"); if (td && td !== heat.active) setActiveCell(td, false); });
     legendInto($("strip-legend"), [
-      { lv: "seats", label: `${LEVEL.seats.glyph} Seats: seats are usually free` },
+      { lv: "seats", label: `${LEVEL.seats.glyph} No crowd seen: few people on board in the tickets` },
       { lv: "standing", label: `${LEVEL.standing.glyph} Standing: some standing` },
       { lv: "crowded", label: `${LEVEL.crowded.glyph} Crowded: more people than the bus is rated for` },
       { lv: "no_data", label: `${LEVEL.no_data.glyph} No data` },

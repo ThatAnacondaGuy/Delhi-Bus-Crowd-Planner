@@ -89,8 +89,8 @@ def arrivals(svc, route_id, stop_id):
 
 # ---------------------------------------------------------------- bands
 
-@pytest.mark.parametrize("eta,expected", [(0.0, (1, 2)), (0.4, (1, 2)), (5.0, (4, 7)), (10.0, (7, 13)),
-                                          (25.0, (18, 33)), (90.0, (75, 105))])
+@pytest.mark.parametrize("eta,expected", [(0.0, (1, 2)), (0.4, (1, 3)), (5.0, (3, 7)), (10.0, (6, 15)),
+                                          (25.0, (19, 32)), (45.0, (29, 62))])
 def test_band(eta, expected):
     assert band(eta) == expected
 
@@ -375,3 +375,21 @@ def test_api_sends_one_upstream_fetch_for_many_visitors(paths):
             c.get("/v1/stops/4/next")
             c.get("/v1/stops/3/next")
     assert app.state.live._fetch.n == 1
+
+
+# ---------------------------------------------------------------- honesty of the words and the bands
+
+def test_rough_guess_text_does_not_claim_a_reason_it_cannot_know():
+    from src.live.service import _how_sure
+    for level in ("seats", "standing", "crowded"):
+        text = _how_sure(level, "rough", None, live=False)
+        assert text.startswith("Rough guess") and "only a few tickets" not in text
+    assert _how_sure("standing", "firm", None, live=False).startswith("Seen often in tickets")
+
+
+def test_bands_are_at_least_as_wide_as_the_backtest_and_far_buses_are_not_timed():
+    from src.live.arrivals import MAX_ETA_MIN
+    for eta, err in ((5.0, 2.2), (11.0, 4.5), (20.0, 6.5)):
+        lo, hi = band(eta)
+        assert eta - lo >= err - 1 and hi - eta >= err - 1, (eta, lo, hi)
+    assert MAX_ETA_MIN <= 30.0

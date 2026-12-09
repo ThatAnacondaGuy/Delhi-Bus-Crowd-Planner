@@ -130,7 +130,7 @@ npm run stills -- out/stills auto                      # a frame in every phrase
 
 ## Rules the film follows
 
-- The words are the app's words: *Usually seats*, *Usually standing*, *Usually crowded*, *No data*, *Rough guess*, *Based on
+- The words are the app's words: *No crowd seen*, *Usually standing*, *Usually crowded*, *No data*, *Rough guess*, *Based on
   many tickets*, *Fastest*, *Less crowded*, *Leave later*. A level is never shown by colour alone.
 - Captions are burned in from the voice-over script text; the sentence "No field count was possible." is exact.
 - Nothing below 32 px; everything inside the safe area; nothing overflows its box.

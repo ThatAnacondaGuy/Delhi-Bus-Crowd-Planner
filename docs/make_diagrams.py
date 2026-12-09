@@ -326,7 +326,7 @@ class Story:
 
         # ---- panel 5: levels
         x, s = px[4], 4 * self.SLOT
-        levels = [("Usually seats", "●○○", c["seats"], False), ("Usually standing", "●●○", c["standing"], True),
+        levels = [("No crowd seen", "●○○", c["seats"], False), ("Usually standing", "●●○", c["standing"], True),
                   ("Usually crowded", "●●●", c["crowded"], False), ("No data", "○○○", c["nodata"], False)]
         for i, (lab, dots, col, chosen) in enumerate(levels):
             cy = py + 66 + i * 46

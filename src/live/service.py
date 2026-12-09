@@ -32,9 +32,9 @@ def _how_sure(level: str, evidence: str, stretch: dict | None, live: bool) -> st
     elif evidence == "firm":
         text = "Seen often in tickets on this ride at this hour."
     elif level == "seats":
-        text = "Rough guess: only a few tickets, and no crowd seen in them."
+        text = "Rough guess: no crowd seen in the tickets, but they are few or too mixed to be sure."
     else:
-        text = "Rough guess: only a few tickets behind it."
+        text = "Rough guess: the tickets behind it are few or too mixed to be sure."
     if level in ("standing", "crowded") and stretch:
         text += f" Strongest from {stretch['from']} to {stretch['to']}."
     if live and level != "no_data":

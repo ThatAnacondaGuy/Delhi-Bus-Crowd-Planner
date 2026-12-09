@@ -317,7 +317,7 @@ def test_numbers_in_the_video_plan_are_the_rendered_documents_numbers():
 def test_quoted_hindi_and_app_words_match_the_app():
     js = (REPO / "frontend" / "common.js").read_text(encoding="utf-8") + (REPO / "frontend" / "app.js").read_text(encoding="utf-8")
     text = VIDEO.read_text(encoding="utf-8")
-    for hindi in ("भीड़ नहीं दिखी", "आमतौर पर खड़े होकर जाना पड़ता है", "आमतौर पर भारी भीड़", "जानकारी नहीं", "अंदाज़ा (कम टिकट)"):
+    for hindi in ("भीड़ नहीं दिखी", "आमतौर पर खड़े होकर जाना पड़ता है", "आमतौर पर भारी भीड़", "जानकारी नहीं", "अंदाज़ा"):
         assert hindi in js and hindi in text, hindi
 
 

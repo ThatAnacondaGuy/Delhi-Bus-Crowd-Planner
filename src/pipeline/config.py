@@ -127,7 +127,7 @@ LEVEL_COPY: dict[str, tuple[str, str]] = {
 }
 EVIDENCE_COPY: dict[str, tuple[str, str]] = {
     "many_tickets": ("Seen often in tickets", "टिकटों में अक्सर दिखा"),
-    "rough": ("Rough guess", "अंदाज़ा (कम टिकट)"),
+    "rough": ("Rough guess", "अंदाज़ा"),
     "none": ("No data", "जानकारी नहीं"),
 }
 FULL_COPY = ("Full buses may not stop", "भरी बस शायद न रुके")

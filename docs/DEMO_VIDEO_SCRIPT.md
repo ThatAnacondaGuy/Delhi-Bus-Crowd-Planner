@@ -183,7 +183,7 @@ Record the five parts one after another in one file, with a second and a half of
 > Most levels are a rough guess, / and buses can be **fuller** than shown. //
 > Next: more months of tickets, / an on-bus count, / live arrivals.
 
-> HI: ज़्यादातर अनुमान ही हैं — अंदाज़ा (कम टिकट)।
+> HI: ज़्यादातर अनुमान ही हैं — अंदाज़ा।
 
 [Tone: plain and forward-looking, like closing a notebook. Do not apologise.]
 **Cut first:** "live arrivals."
@@ -251,7 +251,7 @@ Geometry from `how-it-works.svg` (viewBox 960×440, scale 2 for 1920×880 centre
 - **5b.** Caption `The same road, the other direction`. After the tap, the chip colour crossfades over 8 frames to dark red; the *Leave later* card slides up 40 px (18 frames, `spring-soft`) and a highlight ring pulses once.
 - **5c.** The *Why?* sheet rises (24 frames, `out-cubic`). Callout lines draw to `about 1 in 44 riders`, the people-on-board range, `seats`, `rated total`. Zoom into the sheet text (scale 100 to 130).
 - **5d.** Split caption: `Fastest · Usually crowded` then `Leave later · Usually standing`; between them a thin arrow draws from the first chip to the second.
-- **5e.** The phone slides left and shrinks to 70 percent (24 frames). **Chip family:** four large chips stack in a column, 12 frames apart, each with its Hindi (`भीड़ नहीं दिखी`, `आमतौर पर खड़े होकर जाना पड़ता है`, `आमतौर पर भारी भीड़`, `जानकारी नहीं`). A small label crossfades beside the chips: `Rough guess · अंदाज़ा (कम टिकट)` and `Seen often in tickets · टिकटों में अक्सर दिखा`. The `No data` chip pulses once (its dashed outline draws around it over 24 frames) as the voice says "No data". A final 24-frame slide-off to the left clears the stage.
+- **5e.** The phone slides left and shrinks to 70 percent (24 frames). **Chip family:** four large chips stack in a column, 12 frames apart, each with its Hindi (`भीड़ नहीं दिखी`, `आमतौर पर खड़े होकर जाना पड़ता है`, `आमतौर पर भारी भीड़`, `जानकारी नहीं`). A small label crossfades beside the chips: `Rough guess · अंदाज़ा` and `Seen often in tickets · टिकटों में अक्सर दिखा`. The `No data` chip pulses once (its dashed outline draws around it over 24 frames) as the voice says "No data". A final 24-frame slide-off to the left clears the stage.
 
 ### Scene 06 · The operator view (660 frames)
 

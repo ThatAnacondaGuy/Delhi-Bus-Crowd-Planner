@@ -16,7 +16,7 @@
       "route": "451AUP", "route_id": 1964, "towards": "Meetha Pur Chowk", "source": "live",
       "eta": {"lo_min": 6, "hi_min": 10}, "time": null,
       "level": "standing", "evidence": "rough",
-      "how_sure": "Rough guess: only a few tickets behind it. Usual crowding, not this bus.",
+      "how_sure": "Rough guess: the tickets behind it are few or too mixed to be sure. Usual crowding, not this bus.",
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar Xing", "Sarita Vihar K Block", "Jasola Vihar",
                      "Shaheen Bagh", "Kalindi Kunj", "Kalindi Kunj Metro Station", "Madanpur Khadar Crossing", "Indian Gas Plant"]
     },
@@ -32,7 +32,7 @@
       "route": "418AUP", "route_id": 1912, "towards": "Badarpur Border (T)", "source": "timetable",
       "eta": null, "time": "18:41",
       "level": "seats", "evidence": "rough",
-      "how_sure": "Rough guess: few tickets, and none of them crowded.",
+      "how_sure": "Rough guess: no crowd seen in the tickets, but they are few or too mixed to be sure.",
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram / Maruti Factory",
                      "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
     }
