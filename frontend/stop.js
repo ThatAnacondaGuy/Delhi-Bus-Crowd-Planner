@@ -75,6 +75,18 @@
       hi: "यह वेब डेमो सिर्फ़ यात्रा योजना दिखाता है। \"मेरे स्टॉप पर\" कोड से चलता है, लाइव बसों के साथ।",
     },
     demoPlan: { en: "Open the trip planner", hi: "यात्रा योजना खोलें" },
+    pinnedGroup: { en: "Pinned", hi: "पिन की गई" },
+    pin: { en: "Pin", hi: "पिन करें" },
+    unpin: { en: "Unpin", hi: "पिन हटाएँ" },
+    rrTitle: { en: "Rider reports (not in the model)", hi: "सवारियों की रिपोर्ट (मॉडल में शामिल नहीं)" },
+    rrAsk: { en: "Tap how this bus is right now:", hi: "इस बस में अभी कैसा है, दबाकर बताएँ:" },
+    rrNote: { en: "Anonymous, one tap. Not used in the crowding levels above.", hi: "गुमनाम, एक टैप। ऊपर के भीड़ स्तरों में इस्तेमाल नहीं होती।" },
+    rrWait: { en: "Loading reports…", hi: "रिपोर्ट आ रही हैं…" },
+    rrSending: { en: "Sending…", hi: "भेज रहे हैं…" },
+    rrThanks: { en: "Thanks, your report was added.", hi: "धन्यवाद, आपकी रिपोर्ट जुड़ गई।" },
+    rrToday: { en: "today", hi: "आज" },
+    rrLimit: { en: "Too many reports from this phone. Try again later.", hi: "इस फ़ोन से बहुत रिपोर्टें आ गईं। बाद में कोशिश करें।" },
+    rrFail: { en: "Could not send. Try again.", hi: "भेज नहीं सके। फिर कोशिश करें।" },
   };
   const tx = (k) => UI.pick(T[k]);
   const hi = () => UI.ui.lang === "hi";
@@ -90,7 +102,7 @@
   const S = {
     tab: "near", route: "", q: "", busQ: "", near: null, found: null, pickGroup: null, group: null,
     stopId: null, data: null, lastOk: 0, net: "ok", error: null, filter: "", open: new Set(), more: { live: false, timetable: false },
-    tt: null, req: 0, qreq: 0, timer: null, tick: null, lastTap: 0, placeFor: null, placeName: null, visible: false, saved: null,
+    tt: null, pins: [], rr: new Map(), rrP: new Map(), reported: new Map(), offlineAt: null, req: 0, qreq: 0, timer: null, tick: null, lastTap: 0, placeFor: null, placeName: null, visible: false, saved: null,
   };
   let root = null;
   let ui = null;        // handles to the list frame
@@ -368,10 +380,13 @@
     const more = h("div", "srow-more");
     more.hidden = !open;
     if (r.level === "no_data" || r.evidence === "none") more.append(h("p", "", UI.pick(UI.NO_RECORD)));
-    if (r.how_sure) more.append(h("p", "", h("b", "", `${tx("howSure")}: `), r.how_sure));
+    const sure = UI.pickStr(r.how_sure, r.how_sure_hi, UI.ui.lang);
+    if (sure) more.append(h("p", "", h("b", "", `${tx("howSure")}: `), sure));
     const stops = (r.next_stops || []).slice(0, 10);
     if (stops.length) more.append(h("p", "", h("b", "", `${tx("nextStops")}: `), stops.join(" › ")));
     if (!more.childNodes.length) more.append(h("p", "", towardsLine(towardsShort(r.towards))));
+    const rr = isReplay(S.data) ? null : reportBlock(r);        // a replayed day is not "now": no reports on it
+    if (rr) more.append(rr);
 
     main.addEventListener("click", () => {
       S.lastTap = Date.now();
@@ -379,12 +394,141 @@
       if (now) S.open.add(key); else S.open.delete(key);
       more.hidden = !now;
       main.setAttribute("aria-expanded", String(now));
+      if (now && rr) ensureSummary(r, rr);
     });
-    li.append(main, more);
+    if (open && rr) ensureSummary(r, rr);
+
+    // pin: the star sits at the bottom right of the row; pinned routes are listed first
+    const pinned = UI.isPinned(S.stopId, r.route, S.pins);
+    const pin = h("button", "pin-btn", icon("star"));
+    pin.type = "button";
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.setAttribute("aria-label", `${tx(pinned ? "unpin" : "pin")}: ${r.route}`);
+    pin.title = tx(pinned ? "unpin" : "pin");
+    pin.addEventListener("click", () => {
+      S.lastTap = Date.now();
+      S.pins = UI.togglePin(S.stopId, r.route, (S.data && S.data.stop && S.data.stop.name) || "");
+      paint();
+    });
+    li.append(h("div", "srow-head", main, pin), more);
     return li;
   }
 
+  // ---------------------------------------------------------------- rider reports: one tap, always apart from the model
+
+  const repKey = (r) => `${S.stopId}|${r.route}`;
+  const SUMMARY_FRESH_MS = 45000;
+
+  function sumText(r) {
+    const e = S.rr.get(repKey(r));
+    return e && e.sum ? UI.reportSummaryText(e.sum, UI.ui.lang) : tx("rrWait");
+  }
+
+  // the server also says where reports are kept (it may clear them when it restarts); that sentence is English only
+  const noteText = (sum) => tx("rrNote") + (!hi() && sum && sum.note ? ` ${sum.note}` : "");
+
+  function reportBlock(r) {
+    const key = repKey(r);
+    const e = S.rr.get(key);
+    if (e && e.off) return null;                                 // this server has no reports endpoint
+    const box = h("div", "rr");
+    const sum = h("p", "rr-sum", sumText(r));
+    sum.setAttribute("role", "status");
+    const msg = h("p", "rr-msg");
+    msg.setAttribute("role", "status");
+    const btns = h("div", "rr-btns");
+    btns.setAttribute("role", "group");
+    btns.setAttribute("aria-label", tx("rrAsk"));
+    const sent = S.reported.get(key);
+    const lock = !!sent && Date.now() - sent.at < 60000;
+    if (sent && lock) msg.textContent = sent.text;
+    for (const k of UI.REPORT_ORDER) {
+      const b = h("button", "rr-btn", UI.pick(UI.REPORT_LEVELS[k]));
+      b.type = "button";
+      b.dataset.level = k;
+      b.disabled = lock;
+      b.addEventListener("click", () => sendReport(r, k, btns, msg, sum));
+      btns.append(b);
+    }
+    const note = h("p", "rr-note", noteText(e && e.sum));
+    box._note = note;
+    box.append(h("h4", "rr-h", tx("rrTitle")), sum, h("p", "rr-ask", tx("rrAsk")), btns, msg, note);
+    box._sum = sum;
+    return box;
+  }
+
+  // one summary fetch per stop+route at a time; a repaint in the middle still gets its text when the answer lands
+  async function fetchSummary(r) {
+    const key = repKey(r);
+    try {
+      const res = await api(`/v1/reports/summary?${new URLSearchParams({ stop_id: S.stopId, route: r.route }).toString()}`);
+      if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 503) { S.rr.set(key, { off: true, at: Date.now() }); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      S.rr.set(key, { sum: await res.json(), at: Date.now() });
+    } catch (err) {
+      const old = S.rr.get(key) || {};
+      S.rr.set(key, { sum: old.sum, at: Date.now() });
+    }
+  }
+
+  async function ensureSummary(r, box) {
+    const key = repKey(r);
+    const e = S.rr.get(key);
+    if (e && e.off) return;
+    let p = S.rrP.get(key);
+    if (!p) {
+      if (e && Date.now() - e.at < SUMMARY_FRESH_MS) return;
+      p = fetchSummary(r).finally(() => S.rrP.delete(key));
+      S.rrP.set(key, p);
+    }
+    await p;
+    const now = S.rr.get(key) || {};
+    if (now.off) { box.hidden = true; return; }
+    if (box._sum && box._sum.isConnected) box._sum.textContent = now.sum ? UI.reportSummaryText(now.sum, UI.ui.lang) : "";
+    if (box._note && box._note.isConnected) box._note.textContent = noteText(now.sum);
+  }
+
+  async function sendReport(r, level, btns, msg, sumEl) {
+    S.lastTap = Date.now();
+    const key = repKey(r);
+    for (const b of btns.querySelectorAll("button")) b.disabled = true;
+    msg.textContent = tx("rrSending");
+    let text = tx("rrFail"), ok = false;
+    try {
+      const res = await api("/v1/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stop_id: String(S.stopId), route: String(r.route), level }),
+      });
+      if (res.status === 429) text = tx("rrLimit");
+      else if (res.ok) {
+        const body = await res.json().catch(() => ({}));
+        ok = true;
+        const n = Number(body.count_today);
+        text = Number.isFinite(n) && n > 0 ? `${tx("rrThanks")} (${hi() ? "आज" : "today"}: ${n})` : tx("rrThanks");
+      }
+    } catch (err) { /* offline: the message below says so */ }
+    const limited = text === tx("rrLimit");
+    if (ok || limited) S.reported.set(key, { at: Date.now(), text }); else S.reported.delete(key);
+    msg.textContent = text;
+    if (ok) {
+      S.rr.delete(key);
+      await fetchSummary(r);
+      const now = S.rr.get(key) || {};
+      if (now.sum && sumEl.isConnected) sumEl.textContent = UI.reportSummaryText(now.sum, UI.ui.lang);
+    }
+    if (!ok && !limited) for (const b of btns.querySelectorAll("button")) b.disabled = false;
+  }
+
   function groupBlock(kind, rows, stale, open, onToggle) {
+    if (kind === "pinned") {
+      const sec = h("section", "grp grp--pinned");
+      sec.append(h("h3", "grp-h", h("span", "grp-title", tx("pinnedGroup")), h("span", "grp-count", String(rows.length))));
+      const ul = h("ul", "rows");
+      for (const r of rows) ul.append(rowEl(r, stale && r.source === "live"));
+      sec.append(ul);
+      return sec;
+    }
     const isLive = kind === "live";
     const title = isLive ? (isReplay(S.data) ? tx("replayGroup") : tx("liveNow")) : tx("timetable");
     const count = String(rows.length);
@@ -420,6 +564,7 @@
 
   function bannerFor(d, age) {
     const live = (d && d.live) || {};
+    if (S.offlineAt) return { cls: "warn", text: hi() ? `सहेजी हुई सूची, ${agoText(age)}। समय बदल चुके हो सकते हैं।` : `Saved list from ${agoText(age)}. Times may have changed.` };
     if (S.net === "down") return { cls: "warn", text: `${tx("netDown")} (${agoText(age)})` };
     if (live.status === "replay") {
       const dt = replayDate(d) || "";
@@ -507,17 +652,20 @@
     ui.fInput.placeholder = tx("filterLabel");
     ui.fInput.setAttribute("aria-label", tx("filterLabel"));
 
-    ui.notes.replaceChildren(...((d.notes || []).map((n) => h("p", "stop-note", n))));
+    ui.notes.replaceChildren(...UI.pickParallel(d.notes || [], d.notes_hi, UI.ui.lang).map((n) => h("p", "stop-note", n)));
     paintStatus();
 
     const age = S.lastOk ? (Date.now() - S.lastOk) / 1000 : 0;
     const stale = S.net === "down" || age > STALE_AFTER_S || (d.live && d.live.status === "stale");
     const all = d.rows || [];
-    const rows = all.filter((r) => matchRoute(r.route, S.filter));
+    const matched = all.filter((r) => matchRoute(r.route, S.filter));
+    const split = UI.pinFirst(matched, S.stopId, S.pins);
+    const rows = split.rest;
     const live = rows.filter((r) => r.source === "live");
     const table = rows.filter((r) => r.source !== "live");
     const liveAll = all.filter((r) => r.source === "live").length;
     const kids = [];
+    if (split.pinned.length) kids.push(groupBlock("pinned", split.pinned, stale, true, null));
     if (live.length) kids.push(groupBlock("live", live, stale, true, null));
     if (table.length) {
       const open = S.tt !== null ? S.tt : (liveAll === 0 || !!S.filter.trim());
@@ -599,13 +747,15 @@
     try {
       const res = await api(`/v1/stops/${encodeURIComponent(stopId)}/next${qs ? "?" + qs : ""}`);
       if (id !== S.req || stopId !== S.stopId) return;
+      const savedAt = UI.noteResponse(res);              // the service worker's saved copy: say so, with its age
       if (res.status === 404) { S.data = null; S.error = "notfound"; later(paint); return; }
       if (!res.ok) throw new Error(String(res.status));
       const body = await res.json();
       if (id !== S.req || stopId !== S.stopId) return;
       const first = !S.data;
       S.data = body;
-      S.lastOk = Date.now();
+      S.offlineAt = savedAt;
+      S.lastOk = savedAt || Date.now();
       S.net = "ok";
       S.error = null;
       if (first && body.stop) UI.saveStop({ stop_id: stopId, name: body.stop.name, towards: body.stop.towards });
@@ -637,6 +787,7 @@
 
   function show(stopId) {
     S.visible = true;
+    S.pins = UI.readPins();
     const next = stopId ? String(stopId) : null;
     if (next !== S.stopId) {
       S.stopId = next;
@@ -644,6 +795,7 @@
       S.error = null;
       S.net = "ok";
       S.lastOk = 0;
+      S.offlineAt = null;
       S.open = new Set();
       S.more = { live: false, timetable: false };
       S.tt = null;
@@ -664,6 +816,7 @@
   function hide() { S.visible = false; stopTimers(); }
 
   UI.onLang(() => { if (S.visible) { render(); } });
+  window.addEventListener("online", () => { if (S.visible && S.stopId && !clock().at) load(); });
   document.addEventListener("visibilitychange", () => {
     if (S.visible && S.stopId && !document.hidden && !clock().at) load();
   });

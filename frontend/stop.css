@@ -134,3 +134,44 @@
 @media (min-width: 700px) {
   .stop-entry, .stop-sides, .stop-list { max-width: 760px; }
 }
+
+
+/* ---------- finals extras: pin and rider reports ---------- */
+.srow-head { position: relative; }
+.srow-head .lvlbox { padding-right: 56px; }
+.pin-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 24px;
+  color: var(--maroon);
+}
+.pin-btn:hover { background: var(--cream-deep); }
+.pin-btn svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.pin-btn[aria-pressed="true"] svg path { fill: currentColor; }
+.grp--pinned .grp-title::before { content: "\2605  "; color: var(--maroon); }
+
+.rr { display: grid; gap: 8px; padding: 10px 12px; background: #fff7dc; border: 1px dashed #d9bf6b; border-radius: 14px; }
+.srow-more .rr-h { margin: 0; font-size: 16px; }
+.rr-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rr-btn {
+  min-height: 56px;
+  padding: 4px 6px;
+  background: #fff;
+  border: 2px solid var(--maroon);
+  border-radius: 14px;
+  color: var(--maroon);
+  font-size: 16px;
+  font-weight: 700;
+}
+.rr-btn:hover:not(:disabled) { background: var(--cream-deep); }
+.rr-btn:disabled { opacity: 0.55; }
+.srow-more .rr-note { color: var(--muted); font-size: 14px; }
+.srow-more .rr-msg:empty { display: none; }

@@ -14,6 +14,7 @@
 </head>
 <body data-lang="hi">
   <aside id="demo-banner" class="demo-banner" role="note" hidden></aside>
+  <p id="offline-banner" class="offline-banner" role="status" hidden></p>
   <header class="top">
     <div class="top-in">
       <a id="back" class="back" href="#/" hidden><span aria-hidden="true">‹</span><span id="back-text" data-t="home">Home</span></a>
@@ -99,7 +100,9 @@
       <div id="problem" class="problem" hidden></div>
 
       <div class="tools" id="tools" hidden>
-        <button type="button" id="seat" class="toggle" aria-pressed="false" data-t="seat">I need a seat</button>
+        <p class="tools-h" id="profiles-h" data-t="comfort">Comfort options</p>
+        <div id="profiles" class="profiles" role="group" aria-labelledby="profiles-h"></div>
+        <p id="profile-note" class="profile-note" role="status"></p>
         <span id="seat-note" class="seat-note" role="status"></span>
       </div>
 

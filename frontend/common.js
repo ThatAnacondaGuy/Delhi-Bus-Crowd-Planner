@@ -77,6 +77,153 @@
   // the level key a response may carry; anything unknown is shown as "no data", never as a level
   function levelKey(lv) { return LEVEL[lv] ? lv : "no_data"; }
 
+  // ---------------------------------------------------------------- comfort options (planner chips)
+
+  // Wording is deliberate: "night" promises only fewer crowded stretches, shorter walks and busier stops.
+  const PROFILES = {
+    seat: {
+      label: { en: "Need a seat", hi: "मुझे सीट चाहिए" },
+      note: { en: "Ranked by the fewest crowded and standing minutes.", hi: "सबसे कम भीड़ वाले और खड़े रहने के मिनटों के हिसाब से।" },
+    },
+    night: {
+      label: { en: "रात में (महिलाएँ)", hi: "रात में (महिलाएँ)" },
+      note: {
+        en: "Fewer crowded stretches, shorter walks, busier stops. This is not a safety rating.",
+        hi: "कम भीड़ वाले हिस्से, कम पैदल, ज़्यादा बसों वाले स्टॉप। यह सुरक्षा की रेटिंग नहीं है।",
+      },
+    },
+    elderly: {
+      label: { en: "Less walking", hi: "कम पैदल चलना" },
+      note: { en: "Least walking and fewest changes first, then less crowding.", hi: "पहले सबसे कम पैदल और सबसे कम बदलाव, फिर कम भीड़।" },
+    },
+    ac: {
+      label: { en: "Prefer AC", hi: "AC बस पसंद" },
+      note: { en: "Routes with more AC buses first. AC fares are usually higher.", hi: "ज़्यादा AC बसों वाले रूट पहले। AC का किराया आमतौर पर ज़्यादा होता है।" },
+    },
+  };
+  const PROFILE_ORDER = ["seat", "night", "elderly", "ac"];
+  const profileKey = (p) => (PROFILES[p] ? p : "");
+
+  // an English list and its Hindi twin (same order); a missing Hindi item falls back to the English one
+  function pickParallel(en, hiList, lang) {
+    const base = Array.isArray(en) ? en : [];
+    if (lang !== "hi" || !Array.isArray(hiList) || !hiList.length) return base.slice();
+    return base.map((s, i) => (typeof hiList[i] === "string" && hiList[i] ? hiList[i] : s));
+  }
+  const pickStr = (en, hiStr, lang) => (lang === "hi" && typeof hiStr === "string" && hiStr ? hiStr : en);
+
+  // ---------------------------------------------------------------- the crowding bar, one row per stretch (for the sheet)
+
+  // Names come from the plan when it sends them (from_name / to_name); otherwise the first stretch of a bus leg starts at the
+  // leg's boarding stop, the last ends at its alighting stop, and the ones between are numbered, never invented.
+  function stretchRows(opt) {
+    const out = [];
+    for (const leg of (opt && opt.legs) || []) {
+      if (leg.mode === "walk") { out.push({ kind: "walk", minutes: leg.minutes, meters: leg.meters || null }); continue; }
+      const segs = leg.segments || [];
+      segs.forEach((s, i) => {
+        const from = s.from_name || (i === 0 && leg.from && leg.from.name) || null;
+        const to = s.to_name || (i === segs.length - 1 && leg.to && leg.to.name) || null;
+        const p = Array.isArray(s.people) && s.people[1] !== null && s.people[1] !== undefined ? s.people.map(Number) : null;
+        out.push({
+          kind: "bus", route: leg.route, from, to, index: i + 1, of: segs.length, minutes: s.minutes,
+          level: levelKey(s.level), evidence: s.evidence || "none",
+          people: p ? { lo: p[0], mid: p[1], hi: p[2] } : null, seats: s.seats == null ? null : Number(s.seats),
+          rated: s.rated_total == null ? null : Number(s.rated_total), flags: s.flags || [],
+        });
+      });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- pinned routes (localStorage, ids and names only)
+
+  const PIN_KEY = "pins.v1";
+  const PIN_MAX = 30;
+  const pinId = (stopId, route) => `${String(stopId)}|${String(route)}`;
+  function readPins() {
+    try {
+      const v = JSON.parse(localStorage.getItem(PIN_KEY) || "[]");
+      if (Array.isArray(v)) return v.filter((p) => p && p.stop_id && p.route).slice(0, PIN_MAX);
+    } catch (e) { /* private mode or bad value: start empty */ }
+    return [];
+  }
+  function writePins(v) {
+    try { localStorage.setItem(PIN_KEY, JSON.stringify(v.slice(0, PIN_MAX))); } catch (e) { /* private mode: fine */ }
+  }
+  function isPinned(stopId, route, pins) {
+    const id = pinId(stopId, route);
+    return (pins || readPins()).some((p) => pinId(p.stop_id, p.route) === id);
+  }
+  // pin / unpin; returns the new list. The name is kept so the Saved screen can say where the bus is pinned.
+  function togglePin(stopId, route, name) {
+    const pins = readPins();
+    const id = pinId(stopId, route);
+    const next = pins.some((p) => pinId(p.stop_id, p.route) === id)
+      ? pins.filter((p) => pinId(p.stop_id, p.route) !== id)
+      : [{ stop_id: String(stopId), route: String(route), name: String(name || "") }, ...pins];
+    writePins(next);
+    return next;
+  }
+  // stable split: pinned rows first (in the order they came), the rest after
+  function pinFirst(rows, stopId, pins) {
+    const keep = (pins || []).map((p) => pinId(p.stop_id, p.route));
+    const isP = (r) => keep.includes(pinId(stopId, r.route));
+    return { pinned: rows.filter(isP), rest: rows.filter((r) => !isP(r)) };
+  }
+
+  // ---------------------------------------------------------------- rider reports (shown apart from the model, always)
+
+  const REPORT_LEVELS = {
+    seats: { en: "Seats free", hi: "सीट खाली" },
+    standing: { en: "Standing", hi: "खड़े हैं" },
+    packed: { en: "Packed", hi: "खचाखच भरी" },
+  };
+  const REPORT_ORDER = ["seats", "standing", "packed"];
+
+  // {count, by_level: {seats, standing, packed}, last_at} -> one line; tz is a parameter so the test is deterministic
+  function reportSummaryText(sum, lang, tz) {
+    const hi = lang === "hi";
+    const n = sum && Number.isFinite(Number(sum.count)) ? Number(sum.count) : 0;
+    if (n <= 0) return hi ? "आज अभी तक कोई रिपोर्ट नहीं।" : "No reports yet today.";
+    const by = (sum && sum.by_level) || {};
+    const parts = REPORT_ORDER.filter((k) => Number(by[k]) > 0).map((k) => `${Number(by[k])} ${REPORT_LEVELS[k][hi ? "hi" : "en"].toLowerCase()}`);
+    let when = "";
+    if (sum && sum.last_at) {
+      const d = new Date(sum.last_at);
+      if (!Number.isNaN(d.getTime())) {
+        try {
+          const t = new Intl.DateTimeFormat("en-GB", { timeZone: tz || "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+          when = hi ? ` · आख़िरी ${t} बजे` : ` · last at ${t}`;
+        } catch (e) { /* no clock: leave it out */ }
+      }
+    }
+    const head = hi ? `आज ${n} रिपोर्ट` : `${n} ${n === 1 ? "report" : "reports"} today`;
+    return `${head}${parts.length ? ": " + parts.join(", ") : ""}${when}`;
+  }
+
+  // ---------------------------------------------------------------- population map (quantile colours)
+
+  // k classes of equal count over the finite values; returns the k-1 cut points, ascending and de-duplicated
+  function quantileBreaks(values, k) {
+    const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+    if (!v.length || k < 2) return [];
+    const cuts = [];
+    for (let i = 1; i < k; i++) {
+      const pos = (v.length - 1) * (i / k);
+      const lo = Math.floor(pos), hiI = Math.ceil(pos);
+      cuts.push(v[lo] + (v[hiI] - v[lo]) * (pos - lo));
+    }
+    return cuts.filter((c, i) => i === 0 || c > cuts[i - 1]);
+  }
+  // class index 0..cuts.length for a value; null for a missing value
+  function binOf(value, cuts) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) return null;
+    let i = 0;
+    while (i < cuts.length && Number(value) >= cuts[i]) i++;
+    return i;
+  }
+
   // ---------------------------------------------------------------- the DOM (browser only)
 
   const inPage = typeof document !== "undefined";
@@ -161,14 +308,63 @@
   }
   function clearSaved() { writeSaved({ stops: [], trips: [] }); }
 
-  const pure = { routeBase, matchRoute, towardsShort, etaText, distText, routeCount, levelKey, LEVEL, EVIDENCE };
+  const pure = {
+    routeBase, matchRoute, towardsShort, etaText, distText, routeCount, levelKey, LEVEL, EVIDENCE,
+    PROFILES, PROFILE_ORDER, profileKey, pickParallel, pickStr, stretchRows,
+    pinId, isPinned, pinFirst, REPORT_LEVELS, REPORT_ORDER, reportSummaryText, quantileBreaks, binOf,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = pure;
+  // ---------------------------------------------------------------- offline: banner and service worker
+
+  const OFFLINE_TEXT = { en: "Offline — showing saved results", hi: "ऑफ़लाइन — सहेजे गए नतीजे दिख रहे हैं" };
+  // the service worker marks an answer it took from its saved copy; X-Saved-At is when that copy was saved (ms)
+  function savedAt(res) {
+    try {
+      if (!res || !res.headers || res.headers.get("X-Served-Offline") !== "1") return null;
+      const t = Number(res.headers.get("X-Saved-At"));
+      return Number.isFinite(t) && t > 0 ? t : Date.now();
+    } catch (e) { return null; }
+  }
+  function setOffline(on) {
+    ui.offline = !!on;
+    if (!inPage) return;
+    const el = document.getElementById("offline-banner");
+    if (!el) return;
+    el.hidden = !on;
+    el.textContent = on ? OFFLINE_TEXT[ui.lang] || OFFLINE_TEXT.en : "";
+  }
+  // call with every API response a screen shows: saved copy -> banner on, fresh answer -> banner off; returns saved-at or null
+  function noteResponse(res) {
+    const t = savedAt(res);
+    setOffline(t !== null);
+    return t;
+  }
+  onLang(() => { if (ui.offline) setOffline(true); });
+
+  // a page opened with ?nosw=1 switches the service worker off and clears what it saved
+  function setupServiceWorker() {
+    if (!inPage || !("serviceWorker" in navigator)) return;
+    if (window.CROWD_STATIC) return;
+    let off = false;
+    try { off = new URLSearchParams(location.search).get("nosw") === "1"; } catch (e) { /* ignore */ }
+    window.addEventListener("load", () => {
+      if (off) {
+        navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+        if (window.caches) caches.keys().then((ks) => ks.filter((k) => k.startsWith("crowd-")).forEach((k) => caches.delete(k))).catch(() => {});
+        return;
+      }
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => { /* no offline mode: the app still works online */ });
+    });
+  }
+
   if (inPage) {
     window.CrowdUI = Object.assign({
       h, icon, chip, pick, onLang, setLang, ui, NO_RECORD, WOMEN_SENTENCE, WOMEN_SENTENCE_HI,
       readSaved, saveStop, saveTrip, clearSaved, screens: {},
+      readPins, togglePin, savedAt, setOffline, noteResponse,
       // app.js fills these in
       openSheet: null,
     }, pure);
+    setupServiceWorker();
   }
 })();

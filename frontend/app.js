@@ -10,9 +10,10 @@
   const ROLE = {
     fastest: { en: "Fastest", hi: "सबसे तेज़" },
     less_crowded: { en: "Less crowded", hi: "कम भीड़" },
+    comfort: { en: "Comfort pick", hi: "आराम का विकल्प" },
     leave_later: { en: "Leave later", hi: "थोड़ा बाद निकलें" },
   };
-  const ROLE_ORDER = ["fastest", "less_crowded", "leave_later"];
+  const ROLE_ORDER = ["fastest", "less_crowded", "comfort", "leave_later"];
   const T = {
     title: { en: "Delhi bus crowding", hi: "दिल्ली बस भीड़" },
     home: { en: "Home", hi: "होम" },
@@ -33,6 +34,8 @@
     savedSub: { en: "Your recent stops and trips", hi: "आपके हाल के स्टॉप और यात्राएँ" },
     savedStops: { en: "Recent stops", hi: "हाल के स्टॉप" },
     savedTrips: { en: "Recent trips", hi: "हाल की यात्राएँ" },
+    savedPins: { en: "Pinned buses", hi: "पिन की गई बसें" },
+    pinnedAt: { en: "at", hi: "पर" },
     savedEmpty: {
       en: "Nothing saved yet. The stops and trips you open will appear here.",
       hi: "अभी कुछ सहेजा नहीं गया। आप जो स्टॉप और यात्राएँ खोलेंगे, वे यहाँ दिखेंगी।",
@@ -54,7 +57,22 @@
     weekday: { en: "Weekday", hi: "सोम–शुक्र" },
     weekend: { en: "Weekend", hi: "शनि–रवि" },
     plan: { en: "Plan", hi: "रास्ता देखें" },
-    seat: { en: "I need a seat", hi: "मुझे सीट चाहिए" },
+    comfort: { en: "Comfort options", hi: "आराम के विकल्प" },
+    profileMissing: {
+      en: "This server did not apply that comfort option, so the list below is the usual one.",
+      hi: "इस सर्वर ने वह विकल्प लागू नहीं किया, इसलिए नीचे की सूची सामान्य है।",
+    },
+    barTap: { en: "Tap the bar to see each stretch", hi: "हर हिस्सा देखने के लिए पट्टी दबाएँ" },
+    barLabel: { en: "Crowding along the ride. Opens each stretch.", hi: "सफ़र में भीड़। हर हिस्सा खोलता है।" },
+    stretchTitle: { en: "Each stretch of the ride", hi: "सफ़र का हर हिस्सा" },
+    stretchLead: {
+      en: "Usual crowding for each stretch between two stops, from October tickets.",
+      hi: "दो स्टॉप के बीच के हर हिस्से की आमतौर पर भीड़, अक्टूबर के टिकटों से।",
+    },
+    stretchNo: { en: "Stretch", hi: "हिस्सा" },
+    people: { en: "people on board", hi: "लोग बस में" },
+    ratedFor: { en: "rated for", hi: "क्षमता" },
+    seatsWord: { en: "seats", hi: "सीटें" },
     why: { en: "Why?", hi: "क्यों?" },
     map: { en: "Show map", hi: "नक्शा देखें" },
     close: { en: "Close", hi: "बंद करें" },
@@ -124,7 +142,7 @@
 
   // ---------------------------------------------------------------- state and helpers
 
-  const state = { lang: "en", q: null, data: null, seat: false, req: 0, oneIn: null, opener: null, map: null, planStarted: false, view: "home" };
+  const state = { lang: "en", q: null, data: null, seat: false, profile: "", req: 0, oneIn: null, opener: null, map: null, planStarted: false, view: "home" };
   const $ = (id) => document.getElementById(id);
   // data.js: the browser's own fetch in API mode, the precomputed files in the static demo
   const CD = window.CrowdData || { static: false, fetch: window.fetch.bind(window) };
@@ -156,6 +174,19 @@
 
   // ---------------------------------------------------------------- trade-off line in Hindi
 
+  function tradeoffPart(tail) {
+    let k;
+    if (tail === "no crowded stretch") return "कोई भारी भीड़ वाला हिस्सा नहीं";
+    if ((k = /^(\d+) fewer crowded min$/.exec(tail))) return `${k[1]} मिनट कम भारी भीड़`;
+    if ((k = /^(\d+) fewer standing min$/.exec(tail))) return `${k[1]} मिनट कम खड़े रहना`;
+    if ((k = /^(\d+) min less walking$/.exec(tail))) return `${k[1]} मिनट कम पैदल`;
+    if (tail === "similar crowding") return "भीड़ लगभग वैसी ही";
+    if (tail === "fewer changes") return "कम बदलाव";
+    if (tail === "a busier boarding stop") return "चढ़ने का स्टॉप ज़्यादा बसों वाला";
+    if (tail === "more AC buses") return "ज़्यादा AC बसें";
+    return tail;
+  }
+
   function tradeoff(s) {
     if (state.lang !== "hi" || !s) return s;
     let m;
@@ -164,15 +195,11 @@
     if (s === "Walk") return "पैदल";
     m = /^Leave (\d\d:\d\d) · usually (seats|standing|crowded) · arrive (\d\d:\d\d)$/.exec(s);
     if (m) return `${m[1]} पर निकलें · ${LEVEL[m[2]].hi} · ${m[3]} पर पहुँचें`;
+    if (s === "Fastest, and the best match for this choice") return "सबसे तेज़, और इस पसंद के लिए सबसे अच्छा";
     m = /^(?:\+(\d+) min|Same time), (.*)$/.exec(s);
     if (m) {
       const lead = m[1] ? `+${m[1]} मिनट` : "उतना ही समय";
-      let tail = m[2], k;
-      if (tail === "no crowded stretch") tail = "कोई भारी भीड़ वाला हिस्सा नहीं";
-      else if ((k = /^(\d+) fewer crowded min$/.exec(tail))) tail = `${k[1]} मिनट कम भारी भीड़`;
-      else if ((k = /^(\d+) fewer standing min$/.exec(tail))) tail = `${k[1]} मिनट कम खड़े रहना`;
-      else if (tail === "similar crowding") tail = "भीड़ लगभग वैसी ही";
-      return `${lead}, ${tail}`;
+      return `${lead}, ${m[2].split(", ").map(tradeoffPart).join(", ")}`;
     }
     return s;
   }
@@ -212,9 +239,9 @@
       : `${lv.en} from ${st.from} to ${st.to}, ${mins(st.minutes)}`;
   }
 
-  function timeBar(opt) {
+  function timeBar(opt, inButton) {
     const bar = h("div", "bar");
-    bar.setAttribute("role", "img");
+    if (!inButton) bar.setAttribute("role", "img");
     const parts = [];
     for (const leg of opt.legs || []) {
       if (leg.mode === "walk") {
@@ -227,9 +254,20 @@
         parts.push(`${leg.route}`);
       }
     }
-    bar.setAttribute("aria-label", parts.join(" · "));
+    if (!inButton) bar.setAttribute("aria-label", parts.join(" · "));
+    bar.dataset.parts = parts.join(" · ");
     return bar;
   }
+  // the bar is a button: it opens a sheet with every stretch (names, minutes, level, evidence)
+  function tappableBar(opt) {
+    const bar = timeBar(opt, true);
+    const btn = h("button", "bar-btn", bar);
+    btn.type = "button";
+    btn.setAttribute("aria-label", `${tx("barLabel")} ${bar.dataset.parts || ""}`.trim());
+    btn.addEventListener("click", () => openStretches(opt, btn));
+    return h("div", "bar-wrap", btn, h("p", "bar-hint", tx("barTap")));
+  }
+
   function piece(cls, minutes) {
     const i = document.createElement("i");
     i.className = cls;
@@ -290,7 +328,9 @@
     const line = stretchLine(head);
     if (line) card.append(h("p", "stretch callout callout--" + (LEVEL[head.level] ? head.level : "no_data"), line));
     if (opt.tradeoff) card.append(h("p", "tradeoff", tradeoff(opt.tradeoff)));
-    card.append(timeBar(opt));
+    const pn = UI.pickStr(opt.profile_note, opt.profile_note_hi, state.lang);
+    if (pn) card.append(h("p", "profile-line", pn));
+    card.append(tappableBar(opt));
     if (head.evidence !== "none" && EVIDENCE[head.evidence]) card.append(h("p", "evidence", pick(EVIDENCE[head.evidence])));
     if (hasFull(opt)) card.append(h("p", "full-flag", pick(FULL)));
     if (opt.timetable_uncertain) card.append(h("p", "warn", tx("uncertain")));
@@ -321,7 +361,7 @@
     const box = $("results");
     box.replaceChildren();
     const d = state.data;
-    $("tools").hidden = !d;
+    paintProfiles();
     if (!d) return;
     const opts = orderOptions(d.options || []);
     box.className = "results" + (opts.length === 1 ? " results--one" : "") + (fresh ? " results--enter" : "");
@@ -329,11 +369,15 @@
     if (!opts.length) box.append(h("p", "problem", tx("noOptions")));
 
     const notes = $("notes");
-    notes.replaceChildren(...(d.notes || []).map((n) => h("p", "", n)));
-    notes.hidden = !(d.notes || []).length;
+    const noteList = UI.pickParallel(d.notes || [], d.notes_hi, state.lang);
+    notes.replaceChildren(...noteList.map((n) => h("p", "", n)));
+    notes.hidden = !noteList.length;
 
     const hasLess = opts.some((o) => (o.roles || []).includes("less_crowded"));
     $("seat-note").textContent = state.seat && !hasLess ? tx("seatNone") : "";
+    // a server that does not know the option answers without the echo: say so instead of pretending
+    const missing = !!state.profile && d.profile !== state.profile;
+    $("profile-note").textContent = state.profile ? `${pick(UI.PROFILES[state.profile].note)}${missing ? " " + tx("profileMissing") : ""}` : "";
     $("version").textContent = d.data_version ? `${tx("dataVersion")}: ${d.data_version}` : "";
   }
 
@@ -392,6 +436,7 @@
   function syncUrl(q) {
     try {
       const p = new URLSearchParams({ from: q.from, to: q.to, depart: q.depart, day: q.day });
+      if (state.profile) p.set("profile", state.profile);
       history.replaceState(null, "", "?" + p.toString() + "#/plan");
     } catch (e) { /* not essential */ }
   }
@@ -416,8 +461,10 @@
     setStatus(tx("finding"));
     try {
       const params = new URLSearchParams({ from: q.from, to: q.to, depart: q.depart, day: q.day });
+      if (state.profile && !CD.static) params.set("profile", state.profile);
       const res = await api("/v1/plan?" + params.toString());
       if (id !== state.req) return;
+      UI.noteResponse(res);
       if (res.status === 404) {
         const body = await res.json().catch(() => ({}));
         setStatus("");
@@ -450,6 +497,30 @@
     $("form").hidden = !open;
     $("summary").setAttribute("aria-expanded", String(open));
     if (open) $("from").focus();
+  }
+
+  // ---------------------------------------------------------------- comfort options: chips that re-ask the planner
+
+  function paintProfiles() {
+    $("tools").hidden = CD.static || !state.q;
+    const box = $("profiles");
+    box.replaceChildren(...UI.PROFILE_ORDER.map((key) => {
+      const b = h("button", "pchip", pick(UI.PROFILES[key].label));
+      b.type = "button";
+      b.dataset.profile = key;
+      b.setAttribute("aria-pressed", String(state.profile === key));
+      if (key === "night") b.lang = "hi";
+      b.addEventListener("click", () => setProfile(state.profile === key ? "" : key));
+      return b;
+    }));
+    $("profile-note").textContent = state.profile ? pick(UI.PROFILES[state.profile].note) : "";
+  }
+
+  function setProfile(key) {
+    state.profile = UI.profileKey(key);
+    state.seat = state.profile === "seat";          // the seat option also marks the least crowded card
+    paintProfiles();
+    if (state.q) run(state.q); else renderResults();
   }
 
   function buildPresets() {
@@ -534,6 +605,49 @@
     const first = f[0], last = f[f.length - 1];
     if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
     else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  }
+
+  // ---------------------------------------------------------------- stretch sheet (tap the bar)
+
+  function stretchItem(r) {
+    if (r.kind === "walk") {
+      const m = r.meters ? ` (${r.meters} m)` : "";
+      return h("li", "stretch-row stretch-row--walk", h("span", "stretch-names", `${tx("walk")}${m}`), h("span", "stretch-min", mins(r.minutes)));
+    }
+    const names = r.from && r.to ? `${r.from} → ${r.to}` : r.from ? `${r.from} →` : r.to ? `→ ${r.to}` : `${tx("stretchNo")} ${r.index} / ${r.of}`;
+    const noRecord = r.level === "no_data" || r.evidence === "none";
+    const ev = noRecord ? EVIDENCE.none : EVIDENCE[r.evidence];
+    const li = h("li", "stretch-row", h("span", "stretch-names", names), h("span", "stretch-min", mins(r.minutes)));
+    const meta = h("span", "stretch-meta", chipEl(noRecord ? "no_data" : r.level));
+    if (ev) meta.append(h("span", "evword", pick(ev)));
+    li.append(meta);
+    if (noRecord) {
+      li.append(h("p", "stretch-sub", pick(UI.NO_RECORD)));
+    } else if (r.people) {
+      const lo = Math.round(r.people.lo), hi = Math.round(r.people.hi);
+      const range = lo === hi ? `${lo}` : state.lang === "hi" ? `${lo} से ${hi}` : `${lo} to ${hi}`;
+      const bits = [`${state.lang === "hi" ? "लगभग" : "about"} ${range} ${tx("people")}`];
+      if (r.seats !== null && r.rated !== null) bits.push(`${r.seats} ${tx("seatsWord")}, ${tx("ratedFor")} ${r.rated}`);
+      li.append(h("p", "stretch-sub", bits.join(" · ")));
+    }
+    return li;
+  }
+
+  function openStretches(opt, opener) {
+    const rows = UI.stretchRows(opt);
+    const body = [h("p", "why-lead", tx("stretchLead"))];
+    let current = null, list = null;
+    for (const r of rows) {
+      const lead = r.kind === "walk" ? "walk" : r.route;
+      if (lead !== current || !list) {
+        current = lead;
+        list = h("ul", "stretch-list");
+        if (r.kind === "bus") body.push(h("h3", "", `${tx("onBoard")}: ${r.route}`));
+        body.push(list);
+      }
+      list.append(stretchItem(r));
+    }
+    openSheet(tx("stretchTitle"), body, opener);
   }
 
   // ---------------------------------------------------------------- why sheet
@@ -743,7 +857,8 @@
     const v = UI.readSaved();
     const box = $("saved-root");
     const kids = [];
-    if (!v.stops.length && !v.trips.length) kids.push(h("p", "notice", tx("savedEmpty")));
+    const pins = UI.readPins();
+    if (!v.stops.length && !v.trips.length && !pins.length) kids.push(h("p", "notice", tx("savedEmpty")));
     if (v.stops.length) {
       const ul = h("ul", "groups");
       for (const s of v.stops) {
@@ -764,6 +879,16 @@
         ul.append(h("li", "", b));
       }
       kids.push(h("section", "saved-block", h("h3", "sub-h", tx("savedTrips")), ul));
+    }
+    if (pins.length) {
+      const ul = h("ul", "groups");
+      for (const p of pins) {
+        const a = h("a", "group-btn", h("span", "group-icon", UI.icon("star")), h("span", "group-text",
+          h("span", "group-name", p.route), h("span", "group-sub", `${tx("pinnedAt")} ${p.name || p.stop_id}`)));
+        a.href = "#/stop/" + encodeURIComponent(p.stop_id);
+        ul.append(h("li", "", a));
+      }
+      kids.unshift(h("section", "saved-block", h("h3", "sub-h", tx("savedPins")), ul));
     }
     if (v.stops.length || v.trips.length) {
       const clear = h("button", "btn", tx("savedClear"));
@@ -816,6 +941,7 @@
     const prev = state.view;
     if (prev === "stop" && view !== "stop" && UI.screens.stop) UI.screens.stop.hide();
     state.view = view;
+    if (prev !== view) UI.setOffline(false);            // the screen about to open says it itself if it shows saved results
     for (const v of VIEWS) $("view-" + v).hidden = v !== view;
     $("back").hidden = view === "home";
     if (view === "home") buildHome();
@@ -870,7 +996,11 @@
     try {
       const p = new URLSearchParams(location.search);
       const q = { from: p.get("from"), to: p.get("to"), depart: p.get("depart"), day: p.get("day") };
-      if (q.from && q.to && /^\d\d?:\d\d$/.test(q.depart || "") && ["weekday", "weekend"].includes(q.day)) return q;
+      if (q.from && q.to && /^\d\d?:\d\d$/.test(q.depart || "") && ["weekday", "weekend"].includes(q.day)) {
+        const pr = UI.profileKey(p.get("profile"));
+        if (pr && !CD.static) { state.profile = pr; state.seat = pr === "seat"; }
+        return q;
+      }
     } catch (e) { /* ignore */ }
     return null;
   }
@@ -888,13 +1018,6 @@
       $("from").addEventListener("input", (e) => suggestPlaces(e.target));
       $("to").addEventListener("input", (e) => suggestPlaces(e.target));
     }
-    $("seat").addEventListener("click", () => {
-      state.seat = !state.seat;
-      $("seat").setAttribute("aria-pressed", String(state.seat));
-      renderResults();
-      const hit = document.querySelector(".card--seat");
-      if (hit) hit.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    });
     document.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", closeSheet));
     document.addEventListener("keydown", onSheetKey);
 

@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_api import client, toy  # noqa: F401  (fixtures: the toy-data app)
+
 FRONT = Path(__file__).resolve().parents[1] / "frontend"
-FILES = {n: (FRONT / n) for n in ("index.html", "app.css", "app.js", "common.js", "stop.js", "stop.css")}
+FILES = {n: (FRONT / n) for n in ("index.html", "app.css", "app.js", "common.js", "stop.js", "stop.css", "sw.js")}
 FORBIDDEN = re.compile(r"κ|kappa|mcraptor|pareto|sigmoid|\bscore\b", re.I)
 COPY = [("No crowd seen", "भीड़ नहीं दिखी"),
         ("Usually standing", "आमतौर पर खड़े होकर जाना पड़ता है"),
@@ -470,7 +472,7 @@ def test_static_build_ships_every_asset_the_index_page_loads():
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_every_script_parses():
-    for name in ("common.js", "app.js", "stop.js", "data.js", "operator.js"):
+    for name in ("common.js", "app.js", "stop.js", "data.js", "operator.js", "sw.js"):
         out = subprocess.run([NODE, "--check", str(FRONT / name)], capture_output=True, text=True, timeout=30)
         assert out.returncode == 0, f"{name}: {out.stderr}"
 
@@ -482,3 +484,165 @@ def test_views_and_hash_routes_exist():
     assert re.search(r"hashchange", js) and "#/plan" in js
     # an old planner link (full query, no hash) still opens the planner
     assert re.search(r"queryFromUrl\(\)\s*\|\|\s*prefillName\(\)", js)
+
+
+# ---------------------------------------------------------------- finals extras: comfort chips, stretch sheet, pins, reports, population map, offline
+
+def node_sw(expr: str):
+    code = f"const c = require({json.dumps(str(FRONT / 'sw.js'))}); console.log(JSON.stringify({expr}));"
+    out = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_comfort_chips_use_the_four_profiles_and_ask_the_planner():
+    js, com, html = text("app.js"), text("common.js"), text("index.html")
+    for key in ("seat", "night", "elderly", "ac"):
+        assert re.search(rf"\b{key}:\s*\{{\s*label", com), key
+    for label in ("Need a seat", "रात में (महिलाएँ)", "Less walking", "Prefer AC"):
+        assert label in com, label
+    assert 'id="profiles"' in html and 'params.set("profile"' in js
+    assert 'role="group"' in html and "aria-pressed" in js
+    # the night option promises no safety, and the AC note stays honest about fares
+    assert "not a safety rating" in com.lower() and "AC fares are usually higher" in com
+    assert not re.search(r"\bsafe(r|ty)?\b", com.replace("not a safety rating", ""), re.I)
+    # server Hindi strings are used in Hindi mode
+    assert "notes_hi" in js and "profile_note_hi" in js and "how_sure_hi" in text("stop.js") and "notes_hi" in text("stop.js")
+    # a server that does not echo the profile is said so, never faked
+    assert "profileMissing" in js and "d.profile !== state.profile" in js
+
+
+def test_comfort_chips_are_48px_taps_with_the_theme_colours():
+    rules = css_rules(text("app.css"))
+    body = rules[".pchip"]
+    assert "min-height: 48px" in body and "var(--maroon)" in body
+    assert not re.search(r"--(seats|standing|crowded)\b", body)
+    assert not re.search(r"--(seats|standing|crowded)\b", rules[".pchip[aria-pressed=\"true\"]"])
+
+
+def test_tapping_the_crowding_bar_opens_a_sheet_with_every_stretch():
+    js = text("app.js")
+    assert "tappableBar" in js and "openStretches" in js and 'h("button", "bar-btn"' in js
+    for word in ("stretchRows", "people on board", "rated for"):
+        assert word in js or word in text("common.js")
+    assert "min-height: 48px" in css_rules(text("app.css"))[".bar-btn"]
+    assert "textContent" not in js or "innerHTML" not in js
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_stretch_rows_name_stretches_from_the_plan_and_never_invent_names():
+    opt = {"legs": [
+        {"mode": "walk", "minutes": 4, "meters": 300},
+        {"mode": "bus", "route": "405UP", "from": {"name": "A"}, "to": {"name": "C"},
+         "segments": [{"minutes": 3, "level": "standing", "evidence": "firm", "people": [30, 40, 50], "seats": 35, "rated_total": 63},
+                      {"minutes": 2, "level": "weird", "evidence": "none", "people": None, "from_name": "B", "to_name": "C"}]}]}
+    rows = node_eval(f"c.stretchRows({json.dumps(opt)})")
+    assert rows[0] == {"kind": "walk", "minutes": 4, "meters": 300}
+    a, b = rows[1], rows[2]
+    assert (a["from"], a["to"]) == ("A", None) and a["level"] == "standing" and a["people"] == {"lo": 30, "mid": 40, "hi": 50}
+    assert (b["from"], b["to"]) == ("B", "C") and b["level"] == "no_data" and b["people"] is None      # unknown level is no data
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_parallel_hindi_lists_fall_back_to_english_per_item():
+    assert node_eval('c.pickParallel(["a","b"], ["x"], "hi")') == ["x", "b"]
+    assert node_eval('c.pickParallel(["a","b"], ["x","y"], "en")') == ["a", "b"]
+    assert node_eval('c.pickParallel(["a"], null, "hi")') == ["a"]
+    assert node_eval('[c.pickStr("e","h","hi"), c.pickStr("e","","hi"), c.pickStr("e","h","en")]') == ["h", "e", "e"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_pinned_routes_come_first_and_keep_their_order():
+    pins = [{"stop_id": "7", "route": "B"}, {"stop_id": "8", "route": "C"}]
+    rows = [{"route": "A"}, {"route": "B"}, {"route": "C"}, {"route": "B2"}]
+    got = node_eval(f"c.pinFirst({json.dumps(rows)}, '7', {json.dumps(pins)})")
+    assert [r["route"] for r in got["pinned"]] == ["B"] and [r["route"] for r in got["rest"]] == ["A", "C", "B2"]
+    assert node_eval(f"[c.isPinned('7','B',{json.dumps(pins)}), c.isPinned('7','C',{json.dumps(pins)})]") == [True, False]
+
+
+def test_pin_button_and_saved_pins():
+    js, css, saved = text("stop.js"), text("stop.css"), text("app.js")
+    assert "pin-btn" in js and "UI.togglePin" in js and 'groupBlock("pinned"' in js
+    assert re.search(r"\.pin-btn\s*\{[^}]*width:\s*48px[^}]*height:\s*48px", css, re.S)
+    assert "pins.v1" in text("common.js") and "readPins" in saved
+
+
+def test_report_buttons_are_three_chips_apart_from_the_model():
+    js, css = text("stop.js"), text("stop.css")
+    assert "Rider reports (not in the model)" in js and "सवारियों की रिपोर्ट (मॉडल में शामिल नहीं)" in js
+    assert '"/v1/reports"' in js and "/v1/reports/summary" in js and 'method: "POST"' in js
+    assert "REPORT_ORDER" in js and "replay" in js.lower()
+    rules = css_rules(css)
+    for sel in (".rr", ".rr-btn"):
+        assert not re.search(r"--(seats|standing|crowded|nodata)\b", rules[sel]), sel      # never dressed as a model level
+    assert "min-height: 56px" in rules[".rr-btn"]
+    levels = json.loads(subprocess.run([NODE, "-e", f"console.log(JSON.stringify(Object.keys(require({json.dumps(str(FRONT / 'common.js'))}).REPORT_LEVELS)))"],
+                                      capture_output=True, text=True).stdout) if NODE else ["seats", "standing", "packed"]
+    assert levels == ["seats", "standing", "packed"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_report_summary_line():
+    s = {"count": 3, "by_level": {"seats": 0, "standing": 1, "packed": 2}, "last_at": "2026-12-10T08:15:00+05:30"}
+    assert node_eval(f"c.reportSummaryText({json.dumps(s)}, 'en', 'Asia/Kolkata')") == "3 reports today: 1 standing, 2 packed · last at 08:15"
+    assert "आज 3 रिपोर्ट" in node_eval(f"c.reportSummaryText({json.dumps(s)}, 'hi', 'Asia/Kolkata')")
+    assert node_eval("c.reportSummaryText({count: 0}, 'en')") == "No reports yet today."
+    assert node_eval("c.reportSummaryText(null, 'en')") == "No reports yet today."
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_quantile_classes_for_the_population_map():
+    assert node_eval("c.quantileBreaks([1,2,3,4,5,6,7,8], 4)") == [2.75, 4.5, 6.25]
+    assert node_eval("c.quantileBreaks([5,5,5,5], 4)") == [5]                      # ties collapse, never empty classes
+    assert node_eval("c.quantileBreaks([], 4)") == [] and node_eval("c.quantileBreaks([null, NaN], 4)") == []
+    cuts = [2.75, 4.5, 6.25]
+    assert node_eval(f"[1, 2.75, 5, 9, null, undefined].map((v) => c.binOf(v, {json.dumps(cuts)}))") == [0, 1, 2, 3, None, None]
+
+
+def test_population_map_card_credit_legend_and_leaflet_pin():
+    html, js, css = (FRONT / "operator.html").read_text(encoding="utf-8"), (FRONT / "operator.js").read_text(encoding="utf-8"), (FRONT / "operator.css").read_text(encoding="utf-8")
+    assert "Population: WorldPop (CC BY 4.0)" in html and 'id="pop-map"' in html and 'id="pop-legend"' in html
+    assert "/static/common.js" in html                                    # quantileBreaks / binOf
+    assert "/v1/findings/cells" in js and "quantileBreaks(vals, 4)" in js
+    for word in ("Fewest residents per bus", "Most residents per bus", "Grey: not ranked"):
+        assert word in js                                                    # colours always come with words
+    assert 'status !== "ranked"' in js                                       # only ranked cells are coloured
+    assert "leaflet@1.9.4/dist/leaflet.js" in js and not re.search(r"leaflet@(?!1\.9\.4)", js + html + css)
+    assert "innerHTML" not in js
+    assert "pop-map" in css
+
+
+def test_service_worker_is_network_first_and_never_keeps_positions_or_reports():
+    sw = text_of("sw.js")
+    assert "X-Served-Offline" in sw and "X-Saved-At" in sw and "event.respondWith(networkFirst" in sw
+    assert 'req.method !== "GET"' in sw                                       # POSTs (reports) are never touched
+    assert "nosw" in text("common.js")                                        # the kill switch
+    assert "serviceWorker.register(\"/sw.js\"" in text("common.js")
+    assert "Offline — showing saved results" in text("common.js") and "ऑफ़लाइन" in text("common.js")
+    assert 'id="offline-banner"' in text("index.html") and 'id="offline-banner"' in (FRONT / "operator.html").read_text(encoding="utf-8")
+    assert not re.search(r"https?://", re.sub(r'"use strict";|/\*.*?\*/', "", sw, flags=re.S))      # no host of its own
+
+
+def text_of(name: str) -> str:
+    return (FRONT / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_service_worker_classifies_what_it_may_keep():
+    got = node_sw('["/", "/operator", "/static/app.js", "/v1/plan", "/v1/stops/2651/next", "/v1/stops/search", "/v1/stops/near", '
+                  '"/v1/reports", "/v1/reports/summary", "/v1/findings/cells", "/v1/other"].map(c.classify)')
+    assert got == ["shell", "shell", "shell", "api", "api", "api", None, None, None, "api", None]
+    key = node_sw('[c.cacheKey(new URL("http://h/?from=A#/plan"), "shell"), c.cacheKey(new URL("http://h/v1/plan?from=A"), "api")]')
+    assert key == ["http://h/", "http://h/v1/plan?from=A"]
+
+
+def test_service_worker_is_served_from_the_root_with_a_root_scope(client):
+    r = client.get("/sw.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    assert r.headers["service-worker-allowed"] == "/" and r.headers["cache-control"] == "no-cache"
+    assert "networkFirst" in r.text
+
+
+def test_static_demo_has_no_comfort_chips_or_service_worker():
+    assert "CD.static || !state.q" in text("app.js")                         # chips hidden in the static demo
+    assert "window.CROWD_STATIC" in text("common.js")                        # the demo never registers a worker
