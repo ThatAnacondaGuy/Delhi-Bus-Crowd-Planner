@@ -304,6 +304,14 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     def operator_page():
         return _page("operator.html", "Operator view")
 
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():    # offline shell (track F): must live at the root so its scope covers the whole app
+        f = FRONTEND / "sw.js"
+        if not f.is_file():
+            raise HTTPException(404, "no service worker in this build")
+        return Response(f.read_bytes(), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
     from src.api.findings_api import router as _findings; app.include_router(_findings)    # /v1/findings (track O)
 
     if FRONTEND.is_dir():
