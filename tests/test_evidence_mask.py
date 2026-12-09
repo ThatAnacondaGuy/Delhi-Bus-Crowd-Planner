@@ -40,3 +40,15 @@ def test_frame_mask_leaves_no_level_for_masked_cells_and_no_firm_under_t_firm():
     assert (out.loc[~m, "level"] == df.loc[~m, "level"]).all()
     assert not ((out.evidence == "many_tickets") & (out.tickets < T_FIRM)).any()
     assert (df.level != "no_data").all()        # the input was untouched
+
+
+def test_evidence_report_table_buckets_and_shares(tmp_path):
+    from scripts.evidence_report import bucket, ticket_table
+    assert list(bucket(pd.Series([0, 1, 2, 3, 5, 6, 19, 20, 300]))) == ["0", "1-2", "1-2", "3-5", "3-5", "6-19", "6-19", "20+", "20+"]
+    df = pd.DataFrame({"level": ["seats", "crowded", "crowded", "standing"], "evidence": ["rough", "many_tickets", "many_tickets", "many_tickets"],
+                       "tickets": [0, 9, 9, 3], "buses": [1.0, 0.0, 2.0, 2.0],
+                       "people_low": 1.0, "people_mid": 2.0, "people_high": 3.0})
+    df.to_parquet(tmp_path / "stretch_crowding.parquet")
+    t = ticket_table(tmp_path)
+    assert t["cells"] == 4 and t["no_data_share_before"] == 0.0 and t["no_data_share_after"] == 0.5
+    assert t["zero_bus_cells"] == 1 and t["firm_share_after"] == 0.25
