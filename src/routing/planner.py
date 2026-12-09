@@ -1102,6 +1102,7 @@ class Planner:
                 coords = json.loads(shape[0]) if shape else [[float(self.stop_lat[a]), float(self.stop_lon[a])],
                                                              [float(self.stop_lat[b]), float(self.stop_lon[b])]]
                 segs.append({"from_stop_id": s["from_stop_id"], "to_stop_id": s["to_stop_id"],
+                             "from_name": self.stop_name[a], "to_name": self.stop_name[b],
                              "minutes": round(s["minutes"], 1), "level": s["lvl"], "evidence": s["evidence"],
                              "people": s["people"], "seats": s["seats"], "rated_total": s["rated_total"],
                              "flags": s["flags"], "coords": coords})
