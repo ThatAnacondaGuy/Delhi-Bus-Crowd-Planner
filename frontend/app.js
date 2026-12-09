@@ -3,16 +3,9 @@
 (function () {
   // ---------------------------------------------------------------- copy
 
-  const LEVEL = {
-    seats: { en: "Usually seats", hi: "आमतौर पर सीट मिल जाती है", dots: "●○○", color: "#0f766e" },
-    standing: { en: "Usually standing", hi: "आमतौर पर खड़े होकर जाना पड़ता है", dots: "●●○", color: "#b45309" },
-    crowded: { en: "Usually crowded", hi: "आमतौर पर भारी भीड़", dots: "●●●", color: "#8f1d1d" },
-    no_data: { en: "No data", hi: "जानकारी नहीं", dots: "○○○", color: "#5f6670" },
-  };
-  const EVIDENCE = {
-    many_tickets: { en: "Based on many tickets", hi: "कई टिकटों पर आधारित" },
-    rough: { en: "Rough guess", hi: "अंदाज़ा (कम टिकट)" },
-  };
+  const UI = window.CrowdUI;
+  const LEVEL = UI.LEVEL;
+  const EVIDENCE = UI.EVIDENCE;
   const FULL = { en: "Full buses may not stop", hi: "भरी बस शायद न रुके" };
   const ROLE = {
     fastest: { en: "Fastest", hi: "सबसे तेज़" },
@@ -22,6 +15,30 @@
   const ROLE_ORDER = ["fastest", "less_crowded", "leave_later"];
   const T = {
     title: { en: "Delhi bus crowding", hi: "दिल्ली बस भीड़" },
+    home: { en: "Home", hi: "होम" },
+    homeTitle: { en: "Stand at any Delhi bus stop.", hi: "दिल्ली के किसी भी बस स्टॉप पर खड़े हों।" },
+    homeSub: {
+      en: "See which buses are coming, which side to wait on, and how crowded the ride from here usually is.",
+      hi: "देखें कौन सी बसें आ रही हैं, किस तरफ़ खड़े हों, और यहाँ से आगे की सवारी में आमतौर पर कितनी भीड़ रहती है।",
+    },
+    honest: {
+      en: "Where we have no record, we say \"No data\". We never guess a crowd.",
+      hi: "जहाँ रिकॉर्ड नहीं है, वहाँ हम \"जानकारी नहीं\" लिखते हैं, भीड़ का अंदाज़ा नहीं लगाते।",
+    },
+    stopTitle: { en: "At my stop", hi: "मेरे स्टॉप पर" },
+    stopSub: { en: "Which buses are coming, and which side", hi: "कौन सी बस आ रही है, किस तरफ़" },
+    planTitle: { en: "Plan a trip", hi: "यात्रा योजना" },
+    planSub: { en: "From here to there, and the less crowded bus", hi: "कहाँ से कहाँ, और कम भीड़ वाली बस" },
+    savedTitle: { en: "Saved", hi: "सहेजे गए" },
+    savedSub: { en: "Your recent stops and trips", hi: "आपके हाल के स्टॉप और यात्राएँ" },
+    savedStops: { en: "Recent stops", hi: "हाल के स्टॉप" },
+    savedTrips: { en: "Recent trips", hi: "हाल की यात्राएँ" },
+    savedEmpty: {
+      en: "Nothing saved yet. The stops and trips you open will appear here.",
+      hi: "अभी कुछ सहेजा नहीं गया। आप जो स्टॉप और यात्राएँ खोलेंगे, वे यहाँ दिखेंगी।",
+    },
+    savedNote: { en: "Saved only on this phone. Nothing is sent anywhere.", hi: "सिर्फ़ इस फ़ोन में सहेजा गया है। कुछ कहीं भेजा नहीं जाता।" },
+    savedClear: { en: "Clear saved", hi: "सहेजा हुआ हटाएँ" },
     tagline: {
       en: "See how crowded each Delhi bus usually is, before you board.",
       hi: "बस में चढ़ने से पहले देखें कि दिल्ली की हर बस में आमतौर पर कितनी भीड़ रहती है।",
@@ -49,7 +66,7 @@
     changes: { en: "Changes", hi: "बदलाव" },
     fare: { en: "Fare", hi: "किराया" },
     noChanges: { en: "No changes", hi: "बिना बदले" },
-    seatBest: { en: "Your best chance of a seat", hi: "सीट मिलने की सबसे अच्छी संभावना" },
+    seatBest: { en: "Your least crowded option", hi: "आपका सबसे कम भीड़ वाला विकल्प" },
     seatNone: { en: "No less-crowded option for this trip.", hi: "इस यात्रा के लिए कम भीड़ वाला विकल्प नहीं है।" },
     noBusNeeded: { en: "No bus needed.", hi: "बस की ज़रूरत नहीं।" },
     uncertain: {
@@ -94,8 +111,8 @@
   };
   const BUS_TYPE = { "12m_ac": "12 m AC bus", "9m_devi": "9 m Devi (small) bus", "12m_nonac": "12 m non-AC bus" };
   const BUS_TYPE_HI = { "12m_ac": "12 मी AC बस", "9m_devi": "9 मी देवी (छोटी) बस", "12m_nonac": "12 मी बिना AC बस" };
-  const WOMEN_SENTENCE = "Women riding free and pass holders are not in this data, so buses can be fuller than shown.";
-  const WOMEN_SENTENCE_HI = "मुफ़्त यात्रा करने वाली महिलाएँ और पास धारक इस डेटा में शामिल नहीं हैं, इसलिए बसें दिखाए गए से ज़्यादा भरी हो सकती हैं।";
+  const WOMEN_SENTENCE = UI.WOMEN_SENTENCE;
+  const WOMEN_SENTENCE_HI = UI.WOMEN_SENTENCE_HI;
 
   const PRESETS = [
     { from: "ISBT Anand Vihar", to: "Connaught Place", depart: "18:00", day: "weekday" },
@@ -107,21 +124,13 @@
 
   // ---------------------------------------------------------------- state and helpers
 
-  const state = { lang: "en", q: null, data: null, seat: false, req: 0, oneIn: null, opener: null, map: null };
+  const state = { lang: "en", q: null, data: null, seat: false, req: 0, oneIn: null, opener: null, map: null, planStarted: false, view: "home" };
   const $ = (id) => document.getElementById(id);
   // data.js: the browser's own fetch in API mode, the precomputed files in the static demo
   const CD = window.CrowdData || { static: false, fetch: window.fetch.bind(window) };
   const api = CD.fetch;
 
-  function h(tag, cls, ...kids) {
-    const el = document.createElement(tag);
-    if (cls) el.className = cls;
-    for (const k of kids) {
-      if (k === null || k === undefined || k === false) continue;
-      el.append(k instanceof Node ? k : document.createTextNode(String(k)));
-    }
-    return el;
-  }
+  const h = UI.h;
 
   function tx(key) { return T[key][state.lang]; }
   function pick(o) { return o[state.lang]; }
@@ -282,7 +291,7 @@
     if (line) card.append(h("p", "stretch callout callout--" + (LEVEL[head.level] ? head.level : "no_data"), line));
     if (opt.tradeoff) card.append(h("p", "tradeoff", tradeoff(opt.tradeoff)));
     card.append(timeBar(opt));
-    if (EVIDENCE[head.evidence]) card.append(h("p", "evidence", pick(EVIDENCE[head.evidence])));
+    if (head.evidence !== "none" && EVIDENCE[head.evidence]) card.append(h("p", "evidence", pick(EVIDENCE[head.evidence])));
     if (hasFull(opt)) card.append(h("p", "full-flag", pick(FULL)));
     if (opt.timetable_uncertain) card.append(h("p", "warn", tx("uncertain")));
 
@@ -383,7 +392,7 @@
   function syncUrl(q) {
     try {
       const p = new URLSearchParams({ from: q.from, to: q.to, depart: q.depart, day: q.day });
-      history.replaceState(null, "", "?" + p.toString());
+      history.replaceState(null, "", "?" + p.toString() + "#/plan");
     } catch (e) { /* not essential */ }
   }
 
@@ -423,6 +432,7 @@
       state.data = await res.json();
       if (id !== state.req) return;
       setStatus("");
+      UI.saveTrip(q);
       renderResults(true);
     } catch (e) {
       if (id !== state.req) return;
@@ -702,11 +712,131 @@
     await CD.banner($("demo-banner"), "commuter", state.lang).catch(() => { /* the banner is optional */ });
   }
 
+  // ---------------------------------------------------------------- home, saved and the little router
+
+  const VIEWS = ["home", "stop", "saved", "plan"];
+  const VIEW_TITLE = { home: "title", stop: "stopTitle", saved: "savedTitle", plan: "planTitle" };
+
+  function parseHash() {
+    const m = /^#\/(stop|plan|saved)(?:\/(.*))?$/.exec(location.hash || "");
+    if (!m) return { view: "home", param: "" };
+    let param = "";
+    try { param = m[2] ? decodeURIComponent(m[2]) : ""; } catch (e) { param = ""; }
+    return { view: m[1], param };
+  }
+
+  const other = (lang) => (lang === "hi" ? "en" : "hi");
+
+  function buildHome() {
+    const defs = [["entry-stop", "pin", "stopTitle", "stopSub"], ["entry-plan", "route", "planTitle", "planSub"], ["entry-saved", "star", "savedTitle", "savedSub"]];
+    for (const [id, ic, title, sub] of defs) {
+      const alt = h("span", "entry-alt", T[title][other(state.lang)]);
+      alt.lang = other(state.lang);
+      $(id).replaceChildren(
+        h("span", "entry-icon", UI.icon(ic)),
+        h("span", "entry-text", h("span", "entry-main", tx(title)), h("span", "entry-sub", tx(sub)), alt));
+    }
+    $("lang-choice").hidden = savedLang() !== null;
+  }
+
+  function buildSaved() {
+    const v = UI.readSaved();
+    const box = $("saved-root");
+    const kids = [];
+    if (!v.stops.length && !v.trips.length) kids.push(h("p", "notice", tx("savedEmpty")));
+    if (v.stops.length) {
+      const ul = h("ul", "groups");
+      for (const s of v.stops) {
+        const a = h("a", "group-btn", h("span", "group-icon", UI.icon("pin")), h("span", "group-text", h("span", "group-name", s.name || s.stop_id),
+          s.towards && s.towards.length ? h("span", "group-sub", state.lang === "hi" ? `${s.towards[0].split(" / ")[0]} की ओर` : `Towards ${s.towards[0].split(" / ")[0]}`) : null));
+        a.href = "#/stop/" + encodeURIComponent(s.stop_id);
+        ul.append(h("li", "", a));
+      }
+      kids.push(h("section", "saved-block", h("h3", "sub-h", tx("savedStops")), ul));
+    }
+    if (v.trips.length) {
+      const ul = h("ul", "groups");
+      for (const t of v.trips) {
+        const b = h("button", "group-btn", h("span", "group-icon", UI.icon("route")), h("span", "group-text",
+          h("span", "group-name", `${t.from} → ${t.to}`), h("span", "group-sub", `${dayLabel(t.day)} ${t.depart}`)));
+        b.type = "button";
+        b.addEventListener("click", () => { state.pendingTrip = t; location.hash = "#/plan"; });
+        ul.append(h("li", "", b));
+      }
+      kids.push(h("section", "saved-block", h("h3", "sub-h", tx("savedTrips")), ul));
+    }
+    if (v.stops.length || v.trips.length) {
+      const clear = h("button", "btn", tx("savedClear"));
+      clear.type = "button";
+      clear.addEventListener("click", () => { UI.clearSaved(); buildSaved(); });
+      kids.push(clear);
+    }
+    kids.push(h("p", "hint", tx("savedNote")));
+    box.replaceChildren(...kids);
+  }
+
+  // IST wall clock: the planner form starts at "now" and the weekend profile on weekends
+  function nowIST() {
+    try {
+      const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+      const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
+      return { depart: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, day: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "weekday" };
+    } catch (e) { return { depart: "18:00", day: "weekday" }; }
+  }
+
+  function prefillName() {
+    try { return new URLSearchParams(location.search).get("from"); } catch (e) { return null; }
+  }
+
+  // "Plan a trip from here" arrives as ?from=<place>#/plan: fill the From box, leave To for the rider
+  function applyPrefill(name) {
+    state.prefilled = name;
+    const now = nowIST();
+    if (!CD.static) { $("depart").value = now.depart; setDay(now.day); }
+    $("from").value = name;
+    $("to").value = "";
+    $("form").hidden = false;
+    $("summary").setAttribute("aria-expanded", "true");
+    $("to").focus();
+  }
+
+  function startPlan() {
+    const first = !state.planStarted;
+    state.planStarted = true;
+    if (state.pendingTrip) { const t = state.pendingTrip; state.pendingTrip = null; run(Object.assign({}, t)); return; }
+    const full = queryFromUrl();
+    const pre = prefillName();
+    if (full && first) { run(full); return; }
+    if (pre && pre !== state.prefilled && !full) { applyPrefill(pre); if (first) { updateSummary(); } return; }
+    if (first) run(Object.assign({}, PRESETS[0]));
+  }
+
+  function route() {
+    const { view, param } = parseHash();
+    const prev = state.view;
+    if (prev === "stop" && view !== "stop" && UI.screens.stop) UI.screens.stop.hide();
+    state.view = view;
+    for (const v of VIEWS) $("view-" + v).hidden = v !== view;
+    $("back").hidden = view === "home";
+    if (view === "home") buildHome();
+    else if (view === "saved") buildSaved();
+    else if (view === "stop") {
+      if (UI.screens.stop) UI.screens.stop.show(param);
+      else $("stop-root").replaceChildren(h("p", "notice", tx("offline")));
+    } else if (view === "plan") startPlan();
+    document.title = view === "home" ? tx("title") : `${tx(VIEW_TITLE[view])} · ${tx("title")}`;
+    if (prev !== view || view === "stop") {
+      window.scrollTo(0, 0);
+      const heading = document.querySelector(`#view-${view} [tabindex="-1"]`);
+      if (heading) heading.focus({ preventScroll: true });
+    }
+  }
+
   // ---------------------------------------------------------------- language
 
-  function applyLang(lang) {
+  function applyLang(lang, remember) {
     state.lang = lang;
-    storeLang(lang);
+    if (remember !== false) storeLang(lang);
     document.documentElement.lang = lang === "hi" ? "hi" : "en";
     document.body.dataset.lang = lang;
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = tx(el.dataset.t); });
@@ -717,6 +847,10 @@
     buildPresets();
     buildKey();
     renderResults();
+    buildHome();
+    if (state.view === "saved") buildSaved();
+    UI.setLang(lang);
+    document.title = state.view === "home" ? tx("title") : `${tx(VIEW_TITLE[state.view])} · ${tx("title")}`;
     if (CD.static) CD.banner($("demo-banner"), "commuter", state.lang).catch(() => { /* the banner is optional */ });
   }
 
@@ -746,6 +880,7 @@
       try { await setupStatic(); } catch (e) { showProblem(tx("offline")); return; }
     }
     document.querySelectorAll(".lang-btn").forEach((b) => b.addEventListener("click", () => applyLang(b.dataset.lang)));
+    document.querySelectorAll("[data-pick-lang]").forEach((b) => b.addEventListener("click", () => { applyLang(b.dataset.pickLang); buildHome(); }));
     document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => setDay(b.dataset.day)));
     $("summary").addEventListener("click", toggleForm);
     $("form").addEventListener("submit", submitForm);
@@ -763,10 +898,18 @@
     document.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", closeSheet));
     document.addEventListener("keydown", onSheetKey);
 
-    const first = queryFromUrl() || Object.assign({}, PRESETS[0]);
-    applyLang(savedLang() === "hi" ? "hi" : "en");
+    // an old link with a full planner query (and no hash) still opens the planner
+    if (!location.hash && (queryFromUrl() || prefillName())) {
+      try { history.replaceState(null, "", location.pathname + location.search + "#/plan"); } catch (e) { /* fine */ }
+    }
+    const saved = savedLang();
+    const onHome = parseHash().view === "home";
+    const nav = (navigator.language || "").toLowerCase().startsWith("hi") ? "hi" : "en";
+    // first run on the home screen: Hindi first, with the choice shown; deep links follow the browser language
+    applyLang(saved === "hi" || saved === "en" ? saved : (onHome ? "hi" : nav), false);
+    window.addEventListener("hashchange", route);
     loadHealth();
-    run(first);
+    route();
   }
 
   init();

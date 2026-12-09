@@ -1,68 +1,111 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Plan a Delhi bus journey and see how crowded each bus usually is.">
-  <title>Delhi bus crowding planner</title>
+  <meta name="description" content="Stand at any Delhi bus stop: see which buses are coming, which side to wait on, and how crowded the ride from here usually is.">
+  <meta name="theme-color" content="#F4B400">
+  <title>Delhi bus crowding</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Poppins:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/stop.css">
 </head>
-<body>
+<body data-lang="hi">
   <aside id="demo-banner" class="demo-banner" role="note" hidden></aside>
   <header class="top">
-    <h1 class="brand" data-t="title">Delhi bus crowding</h1>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false" lang="hi">हिं</button>
+    <div class="top-in">
+      <a id="back" class="back" href="#/" hidden><span aria-hidden="true">‹</span><span id="back-text" data-t="home">Home</span></a>
+      <h1 class="brand" data-t="title">Delhi bus crowding</h1>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="hi" aria-pressed="true" lang="hi">हिं</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
     </div>
   </header>
 
   <main id="main">
-    <p id="tagline" class="tagline" data-t="tagline">See how crowded each Delhi bus usually is, before you board.</p>
-    <div id="key" class="key" role="group" aria-label="What the levels mean" tabindex="0"></div>
+    <!-- ================= home ================= -->
+    <section id="view-home" class="view view-home" aria-labelledby="home-title" hidden>
+      <h2 id="home-title" class="home-title" tabindex="-1" data-t="homeTitle">Stand at any Delhi bus stop.</h2>
+      <p class="home-sub" data-t="homeSub">See which buses are coming, which side to wait on, and how crowded the ride from here usually is.</p>
 
-    <section class="query" aria-label="Your trip">
-      <button type="button" id="summary" class="summary" aria-expanded="false" aria-controls="form">
-        <span id="summary-text" class="summary-text"></span>
-        <span class="summary-edit" data-t="change">Change</span>
-      </button>
-
-      <form id="form" class="form" hidden novalidate>
-        <label class="field"><span data-t="from">From</span>
-          <input id="from" name="from" type="text" list="places" autocomplete="off" autocapitalize="words" required maxlength="120">
-        </label>
-        <label class="field"><span data-t="to">To</span>
-          <input id="to" name="to" type="text" list="places" autocomplete="off" autocapitalize="words" required maxlength="120">
-        </label>
-        <datalist id="places"></datalist>
-        <div class="row">
-          <label class="field field-time"><span data-t="leave">Leave at</span>
-            <input id="depart" name="depart" type="time" value="18:00" required>
-          </label>
-          <div class="seg" role="group" aria-label="Day">
-            <button type="button" class="seg-btn" data-day="weekday" aria-pressed="true" data-t="weekday">Weekday</button>
-            <button type="button" class="seg-btn" data-day="weekend" aria-pressed="false" data-t="weekend">Weekend</button>
-          </div>
+      <section id="lang-choice" class="card lang-choice" role="group" aria-labelledby="lang-choice-title" hidden>
+        <h3 id="lang-choice-title" class="lang-choice-title">भाषा चुनें · Choose your language</h3>
+        <div class="lang-choice-btns">
+          <button type="button" class="primary big" data-pick-lang="hi" lang="hi">हिन्दी</button>
+          <button type="button" class="primary big alt" data-pick-lang="en">English</button>
         </div>
-        <button type="submit" class="primary" data-t="plan">Plan</button>
-      </form>
+      </section>
 
-      <div class="presets" id="presets" role="group" aria-label="Example trips"></div>
+      <nav class="entries" aria-label="Start">
+        <a class="entry entry--stop" href="#/stop" id="entry-stop"></a>
+        <a class="entry entry--plan" href="#/plan" id="entry-plan"></a>
+        <a class="entry entry--saved" href="#/saved" id="entry-saved"></a>
+      </nav>
+
+      <p class="honest" data-t="honest">Where we have no record, we say "No data". We never guess a crowd.</p>
     </section>
 
-    <div id="status" class="status" role="status" aria-live="polite"></div>
-    <div id="problem" class="problem" hidden></div>
+    <!-- ================= At my stop (built by stop.js) ================= -->
+    <section id="view-stop" class="view view-stop" aria-labelledby="stop-title" hidden>
+      <h2 id="stop-title" class="view-title" tabindex="-1" data-t="stopTitle">At my stop</h2>
+      <div id="stop-root"></div>
+    </section>
 
-    <div class="tools" id="tools" hidden>
-      <button type="button" id="seat" class="toggle" aria-pressed="false" data-t="seat">I need a seat</button>
-      <span id="seat-note" class="seat-note" role="status"></span>
-    </div>
+    <!-- ================= Saved ================= -->
+    <section id="view-saved" class="view view-saved" aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title" class="view-title" tabindex="-1" data-t="savedTitle">Saved</h2>
+      <div id="saved-root"></div>
+    </section>
 
-    <div id="notes" class="notes" hidden></div>
-    <div id="results" class="results"></div>
+    <!-- ================= Plan a trip ================= -->
+    <section id="view-plan" class="view view-plan" aria-labelledby="plan-title" hidden>
+      <h2 id="plan-title" class="view-title" tabindex="-1" data-t="planTitle">Plan a trip</h2>
+      <p id="tagline" class="tagline" data-t="tagline">See how crowded each Delhi bus usually is, before you board.</p>
+      <div class="card key-card"><div id="key" class="key" role="group" aria-label="What the levels mean" tabindex="0"></div></div>
+
+      <section class="query" aria-label="Your trip">
+        <button type="button" id="summary" class="summary" aria-expanded="false" aria-controls="form">
+          <span id="summary-text" class="summary-text"></span>
+          <span class="summary-edit" data-t="change">Change</span>
+        </button>
+
+        <form id="form" class="form" hidden novalidate>
+          <label class="field"><span data-t="from">From</span>
+            <input id="from" name="from" type="text" list="places" autocomplete="off" autocapitalize="words" required maxlength="120">
+          </label>
+          <label class="field"><span data-t="to">To</span>
+            <input id="to" name="to" type="text" list="places" autocomplete="off" autocapitalize="words" required maxlength="120">
+          </label>
+          <datalist id="places"></datalist>
+          <div class="row">
+            <label class="field field-time"><span data-t="leave">Leave at</span>
+              <input id="depart" name="depart" type="time" value="18:00" required>
+            </label>
+            <div class="seg" role="group" aria-label="Day">
+              <button type="button" class="seg-btn" data-day="weekday" aria-pressed="true" data-t="weekday">Weekday</button>
+              <button type="button" class="seg-btn" data-day="weekend" aria-pressed="false" data-t="weekend">Weekend</button>
+            </div>
+          </div>
+          <button type="submit" class="primary" data-t="plan">Plan</button>
+        </form>
+
+        <div class="presets" id="presets" role="group" aria-label="Example trips"></div>
+      </section>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div id="problem" class="problem" hidden></div>
+
+      <div class="tools" id="tools" hidden>
+        <button type="button" id="seat" class="toggle" aria-pressed="false" data-t="seat">I need a seat</button>
+        <span id="seat-note" class="seat-note" role="status"></span>
+      </div>
+
+      <div id="notes" class="notes" hidden></div>
+      <div id="results" class="results"></div>
+    </section>
   </main>
 
   <footer class="foot">
@@ -83,6 +126,8 @@
 
   <script src="/static/config.js" defer></script>
   <script src="/static/data.js" defer></script>
+  <script src="/static/common.js" defer></script>
+  <script src="/static/stop.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>
