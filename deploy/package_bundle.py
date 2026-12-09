@@ -6,7 +6,9 @@
 Only files on the allow-list are copied, so ticket-level and vehicle-level data (work.duckdb, resolved tickets,
 per-vehicle GPS work files) can never reach the Space. `audit` re-checks any folder: every file name must be on
 the allow-list and no table may carry a vehicle, registration, ticket id or timestamp column.
-findings.json (read by /v1/findings) is a set of headline numbers and 1 km grid-cell aggregates. Replay GPS days are
+findings.json (read by /v1/findings) is a set of headline numbers and 1 km grid-cell aggregates; findings_cells.csv
+(read by /v1/findings/cells, under MAX_AGGREGATE_BYTES) is the same cells as a table, one row per WorldPop 1 km cell.
+arrival_accuracy.json (the backtest result) is not bundled: it is quoted in the technical note. Replay GPS days are
 never bundled: the Space has no recorded buses, and live arrivals need the OTD_API_KEY Space secret.
 Build the bundle outside the repository (it is large and must never be committed).
 """
@@ -26,12 +28,13 @@ from src.pipeline.paths import REPO, Paths
 
 TOP_LEVEL = ("stretch_crowding.parquet", "corridor_values.parquet", "corridor_geometry.geojson",
              "operator_trips.parquet", "route_hour_summary.csv", "coverage.csv", "validation_report.json",
-             "validation_report.md", "data_quality.md", "findings.json", "manifest.json")
+             "validation_report.md", "data_quality.md", "findings.json", "findings_cells.csv", "manifest.json")
 PLANNER = tuple(f"planner/{t}.parquet" for t in PLANNER_TABLES)
 ALLOWED = frozenset(TOP_LEVEL + PLANNER)
 # Without these the API cannot start (Planner.load, /v1/health); the rest are copied when present.
 REQUIRED = frozenset({"stretch_crowding.parquet", "manifest.json"} | {
     f"planner/{t}.parquet" for t in ("canonical_stops", "runtime_factors", "places", "passings", "route_specs")})
+MAX_AGGREGATE_BYTES = 5 * 1024 * 1024        # findings_cells.csv is ~0.2 MB; a larger one is not a 1 km cell table
 FORBIDDEN_COLUMNS = frozenset({"vehicle", "vehicle_number", "vehicle_id", "registration", "ticket_id", "ts"})
 CODE_DIRS = ("src", "frontend")
 SPACE_FILES = {"Dockerfile": "Dockerfile", "README.md": "space_README.md"}
@@ -70,6 +73,9 @@ def audit(data_dir: Path) -> list[str]:
         rel = p.relative_to(data_dir).as_posix()
         if rel not in ALLOWED:
             problems.append(f"{rel}: not on the allow-list")
+            continue
+        if rel == "findings_cells.csv" and p.stat().st_size > MAX_AGGREGATE_BYTES:
+            problems.append(f"{rel}: larger than {MAX_AGGREGATE_BYTES // 1024 // 1024} MB")
             continue
         bad = [c for c in columns(p) if c.lower() in FORBIDDEN_COLUMNS]
         if bad:

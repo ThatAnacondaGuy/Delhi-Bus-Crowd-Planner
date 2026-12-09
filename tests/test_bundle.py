@@ -30,7 +30,10 @@ def processed(toy, tmp_path_factory):  # noqa: F811
         (src / name).write_bytes(b"ticket-level, must never be copied")
     (src / "findings.json").write_text(json.dumps({"headline": {"wp_residents": 1}, "template_numbers": {"a": 1},
                                                    "cells": [{"cell_id": "r1c1", "residents": 10}]}))
-    (src / "findings_cells.csv").write_text("cell_id,residents\nr1c1,10\n")
+    (src / "findings_cells.csv").write_text(
+        "cell_id,lat,lon,residents,edge,stops_800m,routes,scheduled_trips,ran_trips,residents_per_scheduled_trip,"
+        "residents_per_ran_trip,fallback_share,status,nearest_stop\n"
+        "r1c1,28.6,77.2,6000.0,False,5.0,6.0,200.0,60.0,30.0,100.0,0.1,ranked,Alpha\n")
     (src / "evidence_report.json").write_text("{}")
     for d in ("replay", "gps_replay"):
         (src / d).mkdir()
@@ -89,8 +92,9 @@ def test_bundle_files_are_on_the_allow_list(bundle, processed):
     assert got <= allowed, sorted(got - allowed)
     assert {f"planner/{t}.parquet" for t in PLANNER_TABLES} <= got
     assert "stretch_crowding.parquet" in got and "manifest.json" in got
-    assert "findings.json" in got
-    for name in SOURCE_ONLY + ["gps_work", "replay", "gps_replay", "findings_cells.csv", "evidence_report.json", "planner/devi_vehicles.parquet"]:
+    assert "findings.json" in got and "findings_cells.csv" in got
+    assert "arrival_accuracy.json" not in package_bundle.ALLOWED and "reports.sqlite" not in package_bundle.ALLOWED
+    for name in SOURCE_ONLY + ["gps_work", "replay", "gps_replay", "evidence_report.json", "planner/devi_vehicles.parquet"]:
         assert not (bundle / name).exists(), name
     assert not list(bundle.rglob("*.duckdb")) and not list(bundle.rglob("*.pkl"))
     assert not any(re.search(r"ticket|vehicle|devi", p.name, re.I) for p in files(bundle))
@@ -225,9 +229,38 @@ def test_findings_and_stops_work_from_the_bundle_without_a_key_or_replay(bundle,
         f = c.get("/v1/findings")
         assert f.status_code == 200 and f.json()["headline"] == {"wp_residents": 1}
         assert "template_numbers" not in f.json()
+        cells = c.get("/v1/findings/cells")
+        assert cells.status_code == 200 and cells.json()["cells"] == 1
+        assert cells.json()["features"][0]["properties"]["rank"] == 1
         assert c.get("/v1/stops/near", params={"lat": 28.63, "lon": 77.22}).status_code == 200
         j = c.get("/v1/stops/4/next", params={"at": "08:30", "day": "weekday"})
         assert j.status_code == 200
         body = j.json()
         assert body["live"]["status"] == "offline" and "replay_date" not in body
         assert all(r["source"] == "timetable" for r in body["rows"])
+
+
+def test_audit_refuses_an_oversized_cells_file_and_stray_local_files(bundle, tmp_path):
+    bad = tmp_path / "bad"
+    shutil.copytree(bundle, bad)
+    assert package_bundle.audit(bad) == []
+    with (bad / "findings_cells.csv").open("a") as f:
+        f.write("x" * (package_bundle.MAX_AGGREGATE_BYTES + 1))
+    (bad / "arrival_accuracy.json").write_text("{}")
+    (bad / "reports.sqlite").write_bytes(b"rider reports")
+    problems = " ".join(package_bundle.audit(bad))
+    assert "findings_cells.csv: larger than" in problems
+    assert "arrival_accuracy.json: not on the allow-list" in problems and "reports.sqlite" in problems
+
+
+def test_cells_csv_in_the_bundle_is_small_and_has_no_vehicle_columns(bundle):
+    p = bundle / "findings_cells.csv"
+    assert p.is_file() and p.stat().st_size < package_bundle.MAX_AGGREGATE_BYTES
+    assert not columns(p) & FORBIDDEN_COLUMNS
+
+
+def test_the_real_cells_csv_fits_the_bundle_limit():
+    real = REPO / "data" / "processed" / "findings_cells.csv"
+    if real.is_file():
+        assert real.stat().st_size < package_bundle.MAX_AGGREGATE_BYTES
+        assert not {c.lower() for c in pd.read_csv(real, nrows=0).columns} & FORBIDDEN_COLUMNS
