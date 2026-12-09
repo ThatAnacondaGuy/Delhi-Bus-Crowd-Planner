@@ -13,6 +13,7 @@
 </head>
 <body class="op">
   <aside id="demo-banner" class="demo-banner" role="note" hidden></aside>
+  <p id="offline-banner" class="offline-banner" role="status" hidden></p>
   <header class="top">
     <div class="top-in">
       <h1 class="brand">Delhi bus crowding: operator view</h1>
@@ -111,6 +112,17 @@
       </div>
       <div id="cell-detail" class="op-detail" role="status" aria-live="polite">Select a cell to see its detail.</div>
     </section>
+
+    <section class="op-card op-pop" id="pop-card" aria-labelledby="pop-title" hidden>
+      <div class="op-card-head">
+        <h2 id="pop-title">Residents and buses: where each bus serves most people</h2>
+      </div>
+      <p class="op-sub" id="pop-sub">Each square is a 1 km cell of Delhi. The colour shows how many residents there are for each bus that ran, in our model. Cells with no bus that ran are grey.</p>
+      <div class="legend op-legend pop-legend" id="pop-legend" aria-label="Map colours"></div>
+      <div id="pop-map" class="op-map pop-map" role="region" aria-label="Map of residents per bus that ran"></div>
+      <p class="op-sub" id="pop-note"></p>
+      <p class="op-sub pop-credit">Population: WorldPop (CC BY 4.0)</p>
+    </section>
   </main>
 
   <footer class="foot">
@@ -120,6 +132,7 @@
 
   <script src="/static/config.js" defer></script>
   <script src="/static/data.js" defer></script>
+  <script src="/static/common.js" defer></script>
   <script src="/static/operator.js" defer></script>
 </body>
 </html>

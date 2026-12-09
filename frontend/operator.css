@@ -108,3 +108,16 @@ body.op { font-size: 15px; }
   .op-map { height: 300px; }
   .op-heat .op-corner, .op-heat .op-rowhead { min-width: 140px; max-width: 140px; }
 }
+
+
+/* ---------- population map ---------- */
+.op-pop { margin-top: 16px; }
+.pop-legend { margin-bottom: 8px; }
+.pop-key { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.pop-sw { display: inline-block; width: 18px; height: 18px; border: 1px solid #8a7a66; border-radius: 4px; flex: none; }
+.pop-sw--none { background: repeating-linear-gradient(135deg, #b9bec4 0 4px, #e4e7ea 4px 8px); }
+.pop-map { height: 420px; }
+.pop-credit { margin-bottom: 0; }
+@media (max-width: 700px) { .pop-map { height: 320px; } }
+
+.legend.pop-legend > .pop-key::before { content: none; }

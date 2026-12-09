@@ -89,6 +89,8 @@
 
   async function getJSON(url) {
     const res = await CD.fetch(url);
+    // a tab can show several answers at once: any one taken from the service worker's saved copy switches the banner on
+    if (window.CrowdUI && window.CrowdUI.savedAt(res) !== null) window.CrowdUI.setOffline(true);
     if (!res.ok) {
       let msg = `${res.status}`;
       try { const b = await res.json(); if (b && typeof b.detail === "string") msg = b.detail; } catch (e) { /* keep status */ }
@@ -561,6 +563,99 @@
     loadMap();
   }
 
+  // ---------------------------------------------------------------- population map: residents per bus that ran (WorldPop 1 km cells)
+
+  const POP_COLORS = ["#fbe7b0", "#f4b400", "#c8621a", "#8C1515"];     // cream to maroon, quantiles; not the crowding colours
+  const POP_NONE = "#5f6670";
+  const POP_WORDS = ["Fewest residents per bus", "Fewer residents per bus", "More residents per bus", "Most residents per bus"];
+  const pop = { fc: null, map: null, cuts: [] };
+
+  const popNum = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+  // the column is residents_per_ran_trip in the CSV; "residents_per_bus" is accepted as the same thing
+  // only cells the server calls "ranked" are coloured; the others (no bus, too few residents) stay grey with their reason
+  const popRpb = (p) => {
+    if (p.status !== undefined && p.status !== "ranked") return null;
+    return popNum(p.residents_per_ran_trip !== undefined ? p.residents_per_ran_trip : p.residents_per_bus);
+  };
+  const popFmt = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : NUM.format(v));
+
+  function popLegend(cuts, rankedN, noneN) {
+    const box = $("pop-legend");
+    const labels = [];
+    if (cuts.length === 3) {
+      labels.push(`${POP_WORDS[0]}: under ${popFmt(cuts[0])}`, `${POP_WORDS[1]}: ${popFmt(cuts[0])} to ${popFmt(cuts[1])}`,
+        `${POP_WORDS[2]}: ${popFmt(cuts[1])} to ${popFmt(cuts[2])}`, `${POP_WORDS[3]}: over ${popFmt(cuts[2])}`);
+    } else {
+      labels.push(...POP_WORDS.slice(0, Math.max(1, cuts.length + 1)));      // too few distinct values for four classes
+    }
+    const items = labels.map((t, i) => h("span", "pop-key", h("i", "pop-sw"), t));
+    items.forEach((el, i) => { el.firstChild.style.background = POP_COLORS[Math.min(i, POP_COLORS.length - 1)]; });
+    const none = h("span", "pop-key", h("i", "pop-sw pop-sw--none"), "Grey: not ranked (no bus ran, no timetabled bus, or too few residents)");
+    box.replaceChildren(...items, none);
+    $("pop-note").textContent = `${NUM.format(rankedN)} cells are coloured and ${NUM.format(noneN)} are grey. Residents are counted by the 1 km cell they live in. Bus services only; Metro is not counted. Rank 1 is the most residents per bus that ran.`;
+  }
+
+  function popTip(p, rpb) {
+    const near = p.near || p.nearest_stop;
+    const bits = [];
+    if (near) bits.push(`Near ${near}`);
+    if (popNum(p.residents) !== null) bits.push(`about ${NUM.format(p.residents)} residents`);
+    if (rpb !== null) bits.push(`${NUM.format(rpb)} residents per bus that ran${p.rank ? ` (rank ${NUM.format(p.rank)})` : ""}`);
+    else bits.push(`not ranked${p.status_text ? ": " + p.status_text : ""}`);
+    const ran = popNum(p.ran_trips);
+    if (ran !== null) bits.push(`buses that ran, in our model: ${ran < 10 ? Math.round(ran * 10) / 10 : NUM.format(ran)}`);
+    return bits.join(" · ");
+  }
+
+  async function drawPop() {
+    if (pop.map || !pop.fc) return;
+    const L = await loadLeaflet();
+    if (pop.map) return;
+    const map = L.map($("pop-map"), { preferCanvas: true }).setView([28.6139, 77.209], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors; population: WorldPop (CC BY 4.0)',
+    }).addTo(map);
+    pop.map = map;
+    const color = (f) => {
+      const b = window.CrowdUI ? window.CrowdUI.binOf(popRpb(f.properties || {}), pop.cuts) : null;
+      return b === null ? POP_NONE : POP_COLORS[Math.min(b, POP_COLORS.length - 1)];
+    };
+    const style = (f) => {
+      const c = color(f);
+      return { color: "#ffffff", weight: 0.5, fillColor: c, fillOpacity: c === POP_NONE ? 0.35 : 0.72, dashArray: c === POP_NONE ? "3 4" : null };
+    };
+    const layer = L.geoJSON(pop.fc, {
+      style,
+      pointToLayer: (f, ll) => L.circleMarker(ll, Object.assign({ radius: 7 }, style(f))),
+      onEachFeature: (f, lyr) => lyr.bindTooltip(h("span", "", popTip(f.properties || {}, popRpb(f.properties || {})))),
+    }).addTo(map);
+    try { const b = layer.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [10, 10] }); } catch (e) { /* keep the Delhi view */ }
+    setTimeout(() => map.invalidateSize(), 50);
+  }
+
+  async function loadPop() {
+    const UI = window.CrowdUI;
+    if (CD.static || !UI) return;                                // the demo has no findings endpoint
+    let fc;
+    try { fc = await getJSON("/v1/findings/cells"); } catch (e) { return; }   // not in this build: the card stays hidden
+    const feats = (fc && Array.isArray(fc.features)) ? fc.features : [];
+    if (!feats.length) return;
+    const vals = feats.map((f) => popRpb(f.properties || {})).filter((v) => v !== null);
+    if (!vals.length) return;
+    pop.fc = fc;
+    pop.cuts = UI.quantileBreaks(vals, 4);
+    popLegend(pop.cuts, vals.length, feats.length - vals.length);
+    $("pop-card").hidden = false;
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); drawPop().catch(() => popFail()); }
+      }, { rootMargin: "300px" });
+      io.observe($("pop-map"));
+    } else drawPop().catch(() => popFail());
+  }
+  function popFail() { $("pop-map").replaceChildren(h("p", "op-sub", "The map could not be loaded. The corridor map above and the tables still work.")); }
+
   async function loadHealth() {
     try {
       const body = await getJSON("/v1/health");
@@ -591,6 +686,7 @@
     loadHealth();
     loadTrips();
     loadMap();
+    loadPop();
   }
 
   init();
