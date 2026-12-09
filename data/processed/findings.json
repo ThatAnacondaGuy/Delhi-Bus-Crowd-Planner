@@ -92,7 +92,7 @@
   {
    "rank": 5,
    "cell_id": "r25c54",
-   "near": "Subhash Mohalla More  / North Ghonda Gali No 12",
+   "near": "Subhash Mohalla More / North Ghonda Gali No 12",
    "lat": 28.6954,
    "lon": 77.2696,
    "residents": 46981,
@@ -178,7 +178,7 @@
   {
    "rank": 1,
    "cell_id": "r33c51",
-   "near": "ITO AGCR /  ITO",
+   "near": "ITO AGCR / ITO",
    "lat": 28.6288,
    "lon": 77.2446,
    "residents": 3491,
@@ -220,7 +220,7 @@
   {
    "rank": 4,
    "cell_id": "r32c49",
-   "near": "Govt Press /  Kali Mandir",
+   "near": "Govt Press / Kali Mandir",
    "lat": 28.6371,
    "lon": 77.2279,
    "residents": 5802,
@@ -332,7 +332,7 @@
   },
   {
    "cell_id": "r23c33",
-   "near": "Lal Quarters  Mangol Puri",
+   "near": "Lal Quarters Mangol Puri",
    "lat": 28.7121,
    "lon": 77.0946,
    "residents": 26215,
@@ -485,7 +485,7 @@
   "text": "DTC's published bus-km and our GPS check agree on about 43-44% of the timetable.",
   "note": "DTC only; the published figure is DTC's own."
  },
- "scorecard": [
+ "how_right_are_we": [
   {
    "id": "app_riders_one_in",
    "value": 44,
@@ -536,7 +536,7 @@
   "wp_top_residents": 13350,
   "wp_top_per_bus": 6321.7,
   "wp_top_edge": false,
-  "wp_low_near": "ITO AGCR /  ITO",
+  "wp_low_near": "ITO AGCR / ITO",
   "wp_low_per_bus": 1.2,
   "supply_share_low": 43,
   "supply_share_high": 44

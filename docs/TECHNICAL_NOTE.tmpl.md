@@ -11,7 +11,7 @@ Transport Stack Hackathon 2026 · Phase 1 · Problem 2 · Team Kshama: Aniket In
 
 </div>
 
-> **In one paragraph.** From {{tickets_clean:,}} ONDC app tickets (October 2026) we estimate, for every Delhi bus route, direction, stretch between two stops and half hour, how many people are usually on board, and we show it to riders as a level: *Usually seats*, *Usually standing*, *Usually crowded* or *No data*. App tickets are about 1 in {{app_riders_one_in}} riders, so we scale them up, never to more than a bus can hold. **No field count was possible**, so we test the model against everything we can compare it with and report the misses beside the hits. Most levels ({{evidence_rough_share:.0%}} of bus-km) are a Rough guess, and the card says so.
+> **In one paragraph.** From {{tickets_clean:,}} ONDC app tickets (October 2026) we estimate, for every Delhi bus route, direction, stretch between two stops and half hour, how many people are usually on board, and we show it to riders as a level: *No crowd seen*, *Usually standing*, *Usually crowded* or *No data*. App tickets are about 1 in {{app_riders_one_in}} riders, so we scale them up, never to more than a bus can hold. **No field count was possible**, so we test the model against everything we can compare it with and report the misses beside the hits. Most levels ({{evidence_rough_share:.0%}} of bus-km) are a Rough guess, and the card says so.
 
 **Contents:** [1 Data](#1-data-and-what-it-cannot-see) · [2 Method](#2-method) · [3 Assumptions](#3-assumptions) · [4 Brief checklist](#4-the-brief-checklist) · [5 App share and the hackathon figure](#5-reconciling-the-app-share) · [6 Validation](#6-validation-and-independent-checks) · [7 Coverage and weak spots](#7-coverage-and-the-least-reliable-areas) · [8 Phase 2](#8-phase-2) · [Appendix](#appendix)
 
@@ -26,6 +26,10 @@ Known holes are cut out of every rider count: 2 October (public holiday) and 20 
 **Timetable (GTFS).** {{gtfs_routes:,}} routes for DTC and the cluster operator, one service day for every day of the week. The scheduled times are a template: every stop-to-stop time equals the straight-line distance at a fixed 18 km/h, so they carry no information about real traffic. Direction is not in the feed; it is read from the route name (UP, DOWN, ring markers, A-B pairs).
 
 **GPS.** The October 2026 DTC feed (about 11–12 s between pings for most buses). We do not publish it. We reduce it to one aggregate (the share of scheduled trips that ran, by route, hour and day type, and a run-time ratio) from {{gps_sample_days}} sample days, and only that aggregate is in the repository.
+
+**Live positions (At my stop only).** The Delhi Open Transit Data vehicle-position feed, fetched by the server at most every 20 seconds. We keep a few recent snapshots in memory to see whether a bus is moving; vehicle plates are replaced by a salted hash in memory the moment a message is decoded, and neither plates nor the access key are logged, stored or served. None of it enters the crowding model.
+
+**Population and boundary (open-data finding only).** WorldPop 2020 1 km population grid for India (Creative Commons Attribution 4.0) and the Delhi boundary from OpenStreetMap (ODbL). They are used only for the residents-per-bus finding in 2.11, never to estimate a crowding level.
 
 **Outside figures** used only as checks: published daily ridership, bus-km and load factor (Economic Survey of Delhi 2025-26; CAG report 4 of 2024), and ten corridors researched without looking at our output.
 
@@ -101,12 +105,18 @@ What the caps mean: on capped routes the crowding we show is a **conservative, l
 
 ### 2.7 Levels and evidence
 
-Levels use each route's bus mix (seats, rated total, crush; Appendix B). *Usually seats*: L below {{seats_fraction:.0%}} of seats, because reserved seats are rarely free. *Usually standing*: L up to the rated total. *Usually crowded*: L above the rated total. Mixed fleets use share-weighted thresholds.
+Levels use each route's bus mix (seats, rated total, crush; Appendix B). *No crowd seen*: L below {{seats_fraction:.0%}} of seats, because reserved seats are rarely free. The name says what we saw, not what we promise: it is always a rough guess. *Usually standing*: L up to the rated total. *Usually crowded*: L above the rated total. Mixed fleets use share-weighted thresholds.
 
 Every cell also carries an evidence state:
-- **Based on many tickets:** the level is the same across the whole range.
-- **Rough guess:** the range spans two levels, or the route is flagged *low app use* (app riders per scheduled trip below {{low_app_use_fraction:.0%}} of the shared-stretch median). A quiet count on a route that does sell app tickets is evidence of a quiet bus, so *Usually seats* is allowed as a rough guess.
+- **Seen often in tickets:** the level is the same across the whole range, and the cell has at least {{mask_t_firm}} tickets behind it.
+- **Rough guess:** the range spans two levels, or the route is flagged *low app use* (app riders per scheduled trip below {{low_app_use_fraction:.0%}} of the shared-stretch median). A quiet count on a route that does sell app tickets is evidence of a quiet bus, so *No crowd seen* is allowed, as a rough guess.
 - **No data:** the route's app riders per scheduled trip are below the network {{no_data_percentile_pct}}th percentile, or no bus is scheduled. It is never shown as comfortable.
+
+**The evidence rules for display** (`src/routing/evidence_mask.py`, one helper used by the planner and the API; thresholds are team choices, not measurements, in `config.py`):
+- A stretch-window with **no bus that ran**, or with **fewer than {{mask_t_show}} ticket seen**, is No data. A quiet count with no rider behind it, or a division by no buses, is not evidence of a quiet bus.
+- *Seen often in tickets* needs at least **{{mask_t_firm}}** tickets. Below that the best a cell can be is a Rough guess.
+- Result over all {{mask_cells:,}} stretch-half-hours in the table: No data goes from {{mask_no_data_before:.1%}} to **{{mask_no_data_after:.1%}}**; firm cells from {{mask_firm_before:.1%}} to **{{mask_firm_after:.1%}}**; the rest, {{mask_rough_after:.1%}}, is a Rough guess. {{mask_zero_bus_cells:,}} of the stretch-windows have no bus that ran. These shares count every stretch-half-hour, including the small hours, so they differ from the bus-km shares in section 7, which weight by service.
+- "Usually seats" was renamed *No crowd seen* and "Based on many tickets" *Seen often in tickets* so the words do not promise more than the tickets show.
 
 There is no shrinkage and no bunching factor: sparse cells are handled by the wider windows and these rules.
 
@@ -115,10 +125,10 @@ There is no shrinkage and no bunching factor: sparse cells are handled by the wi
 A frequency-based round search suits buses that run to headways, not timetables; waits are half the headway from buses that really ran. The planner returns three roles:
 
 - **Fastest.**
-- **Less crowded:** within the larger of {{less_crowded_slack_min}} minutes or {{less_crowded_slack_share:.0%}} of the fastest, with the fewest minutes crowded and then standing, using the upper end of the range. Not offered if more than half of it is No data, or if its advantage rests on legs flagged *low app use*.
-- **Leave later** (+{{leave_later_first}} to +{{leave_later_last}} minutes): offered only if the later trip's whole range is in a better level and the route still runs.
+- **Less crowded:** within the larger of {{less_crowded_slack_min}} minutes or {{less_crowded_slack_share:.0%}} of the fastest, with the fewest minutes crowded and then standing, using the upper end of the range. Not offered if more than half of it is No data, or if its advantage rests on legs flagged *low app use*, or (range rule) if the two options' ranges overlap: it is offered only when its upper end is better than the fastest option's lower end, otherwise the card says they are about the same.
+- **Leave later** (+{{leave_later_first}} to +{{leave_later_last}} minutes): offered only if the later trip's whole range is in a better level, the route still runs, and, under the same range rule, its ranges do not overlap the fastest option's.
 
-The **headline** level is the worst level the rider spends at least {{headline_min_minutes}} minutes in, with the crowded stretch named. If more than {{no_data_cutoff:.0%}} of the ride is No data, the headline is *No data* (it is never *Usually seats* over a mostly unknown ride). Routes with fewer than {{min_daily_trips}} scheduled trips a day are timetable-only and are not used by the planner (they remain in all tables and in the operator view). Before {{night_end_h}}:00 and after {{night_start_h}}:00 options are marked "timetable uncertain".
+The **headline** level is the worst level the rider spends at least {{headline_min_minutes}} minutes in, with the crowded stretch named. If more than {{no_data_cutoff:.0%}} of the ride is No data, the headline is *No data* (it is never *No crowd seen* over a mostly unknown ride). Routes with fewer than {{min_daily_trips}} scheduled trips a day are timetable-only and are not used by the planner (they remain in all tables and in the operator view). Before {{night_end_h}}:00 and after {{night_start_h}}:00 options are marked "timetable uncertain".
 
 ### 2.9 The operator view
 
@@ -130,6 +140,28 @@ For each route-direction and departure window, we walk one extra bus down its ro
     <img src="assets/how-it-works.svg" alt="One ticket becomes a crowding level in five steps" width="900">
   </picture>
 </p>
+
+### 2.10 At my stop
+
+The screen for a rider standing at a stop (`src/live/`, `src/api/stops.py`). `/v1/stops/near` and `/v1/stops/search` return stops grouped by name within 100 m, each with its **sides** (the stops of a group, named by where their buses go). `/v1/stops/{stop_id}/next` returns the next buses there.
+
+- **Live rows.** For each route through the stop, the live buses are placed on the route line (a bus more than 100 m from it is not placed) and checked for forward movement over about a minute; a bus waiting at its first stop, not moving, or whose last position is older than five minutes is not given minutes. The rest get a range, for example "4-7 min", from the bus's distance along the route and the corrected clock of 2.2. The band widens with distance, from a floor of 1.5 minutes to a cap of 15.
+- **Timetable rows** are routes with no live bus, at their scheduled time up to two hours ahead, labelled **Timetable** with a note that only about {{gps_trips_ran_share_weekday:.0%}} of scheduled weekday trips were seen running in October. After 21:00 and before 05:00 fewer buses report live and the rows say so.
+- **Status.** The feed is *live* under a minute old, *stale* up to five minutes, then *offline*; the screen shows which, and offline means timetable rows only.
+- **The level on a row** is the usual crowding on the ride from this stop onward (about 20 minutes or twelve stops) for that route and hour, from the same masked table as the planner (2.7). It is usual crowding, not the load on that bus. We have not yet measured how accurate the live ranges are against what happened; until we do, they are shown as ranges, not minutes.
+
+### 2.11 Residents per bus that ran (open data)
+
+`python -m src.pipeline.findings` joins the WorldPop 2020 1 km grid to the timetable and to the trips-that-ran share of 2.3 (definitions fixed in the module before any ranking was read).
+
+- **Cells.** Populated 1 km cells whose centre is inside the Delhi boundary: {{wp_populated_cells:,}} cells and {{wp_residents:,}} residents in the grid's own model.
+- **Buses.** Distinct scheduled trips that enter an {{wp_radius_m}} m buffer around the cell centre, each counted once per route (not once per passing), at the weekday share of that route-hour seen running in GPS. School and DAF routes, and routes with fewer than {{min_daily_trips}} trips a day, are left out, as in the planner. Route-hours with no GPS of their own use the pipeline's fallback share (operator and hour, then operator and day).
+- **Ranking.** Residents divided by that count of trips that ran. Not ranked, and reported on their own: cells under {{wp_min_population:,}} residents; cells where the timetable lists buses but GPS saw none run ({{wp_gps_none_cells}} cells, {{wp_gps_none_residents:,}} residents); cells with fewer than {{wp_min_ran_trips:.0f}} bus a day that ran in our model, where one GPS sample moves the ratio too far ({{wp_under_one_cells}} cells, {{wp_under_one_residents:,}} residents); and cells with no scheduled bus in the buffer ({{wp_no_bus_cells}} cells, {{wp_no_bus_residents:,}} residents, so {{wp_served_share:.1%}} of residents have a scheduled bus in reach). The {{wp_radius_m}} m radius, the population floor and the one-bus floor are team choices.
+- **Result.** {{wp_ranked_cells:,}} cells are ranked; the median is {{wp_median_per_bus:.0f}} residents per bus that ran. The most is the cell around **{{wp_top_near}}**, about {{wp_top_per_bus:,.0f}} residents per bus that ran. The central cells have the fewest, because few people live where many buses pass; the grid counts residents, not people who work, study or visit.
+- **Caveats.** A modelled 2020 grid, not a stop catchment; bus services only (Metro and RRTS not counted); cells on the boundary may be served by stops outside Delhi that the timetable does not cover. Population does not predict our crowding levels (an exploratory check outside the pipeline, over 3,772 stops with enough weekday evening windows, gave a Spearman correlation of about -0.01), so it is not an input to them.
+- **Supply, in one sentence.** DTC's published bus-km and our GPS check agree on about {{supply_share_low}}-{{supply_share_high}}% of the timetable (6.4), DTC only, the published figure being DTC's own.
+
+Population: WorldPop (www.worldpop.org), 2020 1 km grid, CC BY 4.0, DOI 10.5258/SOTON/WP00647. Boundary: (c) OpenStreetMap contributors, ODbL. The ranked list and every cell are in `data/processed/findings.json` and `findings_cells.csv`, and are served at `/v1/findings`.
 
 ---
 
@@ -143,7 +175,9 @@ Every constant below lives in code, mostly in [`src/pipeline/config.py`](../src/
 | 9 m DEVI bus | {{seats_9m_devi}} / {{rated_9m_devi}} / {{crush_9m_devi}} | `BUS_SPECS` | Press reports of the DEVI order (23 seated, 13 standing); highest stated 9 m capacity | As above |
 | 12 m non-AC CNG bus | {{seats_12m_nonac}} / {{rated_12m_nonac}} / {{crush_12m_nonac}} | `BUS_SPECS` | The seat figure has the weakest source | As above |
 | "Comfortable capacity" alternative | 12 m {{comfortable_12m_ac}}, 9 m {{comfortable_9m_devi}} | `BUS_SPECS` | Seats plus four standees per m², the CESL off-peak cap | {{sensitivity_comfortable:.1%}} of cells |
-| *Usually seats* below this share of seats | {{seats_fraction:.0%}} | `SEATS_FRACTION` | Reserved seats are rarely free | Not varied |
+| *No crowd seen* below this share of seats | {{seats_fraction:.0%}} | `SEATS_FRACTION` | Reserved seats are rarely free | Not varied |
+| Evidence rules for display | No data under {{mask_t_show}} ticket or with no bus that ran; *Seen often in tickets* from {{mask_t_firm}} tickets | `T_SHOW`, `T_FIRM` | A quiet count with no rider behind it is not a quiet bus; team choices, not measurements | No data {{mask_no_data_before:.0%}} before the rules, {{mask_no_data_after:.0%}} after (2.7) |
+| Residents-per-bus buffer and floors | {{wp_radius_m}} m; {{wp_min_population:,}} residents; {{wp_min_ran_trips:.0f}} bus a day that ran | `RADIUS_M`, `MIN_POPULATION`, `MIN_RAN_TRIPS` in `findings.py` | Team choices for the open-data finding (2.11) | Changes which cells are ranked, not any crowding level |
 | Scale range around a route's scale | {{scale_low:.1f}}–{{scale_high:.1f}} × | `SCALE_RANGE` | Honest width for the scale uncertainty | E −30% / +30%: {{sensitivity_e_minus_30:.1%}} / {{sensitivity_e_plus_30:.1%}} |
 | Capacity bound | {{bound_percentile_pct}}th percentile, cells with {{bound_min_tickets}}+ tickets | `BOUND_PERCENTILE`, `BOUND_MIN_TICKETS` | Stops a thin route absorbing impossible loads | Bound off: **{{sensitivity_no_capacity_bound:.1%}}** |
 | Operator scale ceiling | {{e_scale_ceiling:.0f}} × E | `E_SCALE_CEILING_MULT` | Stops unbounded scale on thin routes; leaves ridership unplaced | 2×: {{sensitivity_ceiling_2x:.1%}}; 5×: {{sensitivity_ceiling_5x:.1%}} |
@@ -288,7 +322,7 @@ Choice stability for alternatives with the same origin, destination and hour is 
 
 Share of scheduled bus-km by level, from `coverage.csv` (both operators):
 
-| | Usually seats | Usually standing | Usually crowded | No data |
+| | No crowd seen | Usually standing | Usually crowded | No data |
 |---|---|---|---|---|
 | Weekday 08:00–11:00 | {{weekday_0811_seats_share:.1%}} | {{weekday_0811_standing_share:.1%}} | {{weekday_0811_crowded_share:.1%}} | {{weekday_0811_no_data_share:.1%}} |
 | Weekday 11:00–17:00 | {{weekday_1117_seats_share:.1%}} | {{weekday_1117_standing_share:.1%}} | {{weekday_1117_crowded_share:.1%}} | {{weekday_1117_no_data_share:.1%}} |
@@ -296,11 +330,13 @@ Share of scheduled bus-km by level, from `coverage.csv` (both operators):
 | All weekday | {{weekday_seats_share:.1%}} | {{weekday_standing_share:.1%}} | {{weekday_crowded_share:.1%}} | {{weekday_no_data_share:.1%}} |
 | All weekend | {{weekend_seats_share:.1%}} | {{weekend_standing_share:.1%}} | {{weekend_crowded_share:.1%}} | {{weekend_no_data_share:.1%}} |
 
+These are the pipeline's levels **before** the evidence rules of 2.7; the rules then turn the cells with no bus that ran or no ticket into No data (to {{mask_no_data_after:.0%}} of all stretch-half-hours).
+
 {{bus_km_share_commuter_facing:.1%}} of scheduled bus-km has a level riders can see; **{{bus_km_share_many_tickets:.1%}} rests on many tickets, {{evidence_rough_share:.1%}} is a Rough guess and {{evidence_none_share:.1%}} is No data.**
 
 **Where to trust it least**, with the number for each:
 
-1. **Anywhere with few tickets.** Rough guess is the common case, not the exception. Weekends are thinner than weekdays.
+1. **Anywhere with few tickets.** Rough guess is the common case, not the exception, and only {{mask_firm_after:.1%}} of stretch-half-hours have the {{mask_t_firm}} tickets that earn *Seen often in tickets*. Weekends are thinner than weekdays.
 2. **Routes the capacity bound caps:** {{capped_routes:,}} routes. Their crowding is a lower estimate; {{unallocated_share_dtc:.0%}} of DTC and {{unallocated_share_dimts:.0%}} of cluster published ridership is unplaced, so cluster loads are, if anything, understated.
 3. **Terminal-end stretches** of the {{alighting_sensitive_routes}} alighting-sensitive routes (last {{alighting_last_stretches}} stretches).
 4. **No-data routes:** {{no_data_routes}} routes fall below the network's {{no_data_percentile_pct}}th percentile of app riders per scheduled trip.
@@ -321,7 +357,7 @@ What we would do with more time, in order of how much it would change the answer
 2. **More months of tickets**, so more cells move from Rough guess to many tickets and seasonal effects can be separated.
 3. **Link a ticket to its exact trip with GPS stop times** (the stop-time check we designed and did not build), to replace the share-that-ran estimate with a per-trip one and to settle which clock, ticket or GPS, is right.
 4. **Use free-ride and pass counts** if the operator can share them by route, to scale by rider type.
-5. **Live arrivals and live load per bus**, so levels become "now" as well as "usually".
+5. **Measure the live arrival ranges** of 2.10 against a longer record of what happened, and add live load per bus, so levels become "now" as well as "usually".
 6. **Full Hindi stop search** and user testing with real riders.
 7. **A hosted service** that can serve many riders at once, in place of the free static demo.
 
@@ -357,7 +393,8 @@ Route bus mix is decided by: DEVI route name ({{bus_mix_devi_name}} route rows);
 - **People on board (L).** Estimated people on a bus on a stretch in a window, with a range.
 - **Rated total.** Seats plus the standing places a bus is rated to carry. **Crush load** is the most it can physically hold.
 - **Crowded rider-minutes.** Riders on Usually-crowded cells times the minutes they spend there.
-- **Evidence state.** *Based on many tickets*, *Rough guess* or *No data*.
+- **Evidence state.** *Seen often in tickets*, *Rough guess* or *No data*.
+- **Residents per bus that ran.** Residents of a 1 km cell divided by the scheduled trips within {{wp_radius_m}} m, each counted at the share of its route-hour GPS saw running (2.11).
 
 ### D. Reproduce
 
@@ -367,6 +404,8 @@ uv venv --python 3.12 && source .venv/bin/activate && uv pip install -r requirem
 # put October-Delhi.csv in data/raw/ and the GTFS folder in data/raw/gtfs/
 python -m src.pipeline.run        # resumable; the last stage renders this note
 python -m pytest
+# optional open-data finding: put ind_ppp_2020_1km.tif (WorldPop, CC BY 4.0) in data/raw/worldpop/
+python -m src.pipeline.findings  # writes data/processed/findings.json and findings_cells.csv
 ```
 
 ### E. Sources
@@ -374,6 +413,9 @@ python -m pytest
 - Economic Survey of Delhi 2025-26, chapter 12 (transport): <https://delhiplanning.delhi.gov.in/sites/default/files/Planning/12_chapter_12_transport.pdf>
 - CAG, Performance audit of DTC, Report 4 of 2024.
 - DTC e-bus tender (cl. 28.2), CESL tender, JBM Ecolife release, PTI report on DEVI buses (seats and capacities).
+- WorldPop, 2020 1 km population grid (CC BY 4.0), DOI 10.5258/SOTON/WP00647: <https://www.worldpop.org>
+- OpenStreetMap contributors, Delhi boundary (ODbL): <https://www.openstreetmap.org/copyright>
+- Delhi Open Transit Data, vehicle positions: <https://otd.delhi.gov.in>
 - Transport Stack hackathon pages and Problem 2 brief: <https://delhi.transportstack.in/hackathon/>
 
 <sub>**Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing.** Aggregates only: no ticket-level or vehicle-level data is published.</sub>

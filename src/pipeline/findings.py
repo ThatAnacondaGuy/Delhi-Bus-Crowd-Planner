@@ -1,4 +1,4 @@
-"""Finals findings: "residents per bus that ran" (WorldPop), the supply sentence and the how-right-are-we scorecard.
+"""Finals findings: "residents per bus that ran" (WorldPop), the supply sentence and the how-right-are-we check.
 
 Run: python -m src.pipeline.findings [--tif PATH]   -> data/processed/findings.json + findings_cells.csv
 
@@ -201,7 +201,7 @@ def supply_sentence(head: dict) -> dict:
         "note": "DTC only; the published figure is DTC's own."}
 
 
-def scorecard(head: dict) -> list[dict]:
+def how_right_are_we(head: dict) -> list[dict]:
     return [
         {"id": "app_riders_one_in", "value": head["app_riders_one_in"], "result": "context",
          "text": f"App tickets are about 1 in {head['app_riders_one_in']} riders, so we scale them up."},
@@ -262,7 +262,7 @@ def build(cells: pd.DataFrame, grid: dict, head: dict) -> dict:
         "under_one_bus_ran": [_cell_row(r) for r in cells[cells["status"] == "under_one_bus_ran"]
                               .sort_values("residents", ascending=False).head(TOP_N).itertuples()],
         "supply_sentence": supply_sentence(head),
-        "scorecard": scorecard(head),
+        "how_right_are_we": how_right_are_we(head),
     }
 
 

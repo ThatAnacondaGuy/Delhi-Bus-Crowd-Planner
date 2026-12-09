@@ -4,7 +4,7 @@ import json
 from tests.test_api import client, toy  # noqa: F401  (fixtures)
 
 DOC = {"title": "t", "labels": ["Modelled 2020 1 km grid, not a stop catchment."], "credit": "WorldPop",
-       "grid": {"ranked_cells": 3}, "scorecard": [], "template_numbers": {"wp_ranked_cells": 3}}
+       "grid": {"ranked_cells": 3}, "how_right_are_we": [], "template_numbers": {"wp_ranked_cells": 3}}
 
 
 def test_findings_served_without_the_template_block(client):

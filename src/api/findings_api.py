@@ -1,4 +1,4 @@
-"""GET /v1/findings: the open-data finding, the supply sentence and the how-right-are-we scorecard.
+"""GET /v1/findings: the open-data finding, the supply sentence and the how-right-are-we check.
 
 Read-only. Serves data/processed/findings.json as written by `python -m src.pipeline.findings`, with the
 template-only block left out. Everything in it is an aggregate by 1 km grid cell or a headline number.

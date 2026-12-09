@@ -96,6 +96,26 @@ def config_numbers() -> dict:
     return out
 
 
+def extra_numbers(processed) -> dict:
+    """Numbers from the committed finals outputs, when present: findings.json (`template_numbers`, from
+    src/pipeline/findings.py) and evidence_report.json (the evidence mask's before/after shares)."""
+    processed = Path(processed)
+    out: dict = {}
+    f = processed / "findings.json"
+    if f.exists():
+        out.update(json.loads(f.read_text(encoding="utf-8")).get("template_numbers", {}))
+    e = processed / "evidence_report.json"
+    if e.exists():
+        t = json.loads(e.read_text(encoding="utf-8")).get("ticket_table", {})
+        if t:
+            out.update({"mask_t_show": t["t_show"], "mask_t_firm": t["t_firm"], "mask_cells": t["cells"],
+                        "mask_no_data_before": t["no_data_share_before"], "mask_no_data_after": t["no_data_share_after"],
+                        "mask_firm_before": t["firm_share_before"], "mask_firm_after": t["firm_share_after"],
+                        "mask_rough_after": 1 - t["no_data_share_after"] - t["firm_share_after"],
+                        "mask_zero_bus_cells": t["zero_bus_cells"]})
+    return out
+
+
 def run(con, paths, **_) -> str:
     repo = Path(paths.repo)
     templates = sorted((repo / "docs").glob("*.tmpl.md"))
@@ -104,7 +124,8 @@ def run(con, paths, **_) -> str:
     if not templates:
         return "no templates, nothing rendered"
     report = json.loads((paths.processed / "validation_report.json").read_text(encoding="utf-8"))
-    numbers = (config_numbers() | report["headline_numbers"] | manifest_summary(paths.processed / "manifest.json"))
+    numbers = (config_numbers() | report["headline_numbers"] | extra_numbers(paths.processed)
+               | manifest_summary(paths.processed / "manifest.json"))
     for t in templates:
         render_file(t, t.with_name(t.name.replace(".tmpl.md", ".md")), numbers)
     return f"{len(templates)} file(s) rendered"

@@ -145,11 +145,11 @@ def test_ranking_order_and_edge_flag(toy):
     assert next(r for r in doc["most_residents_per_bus"] if r["near"] == "Edge Stop")["edge"] is True
 
 
-def test_supply_sentence_and_scorecard_come_from_the_report(toy):
+def test_supply_sentence_and_how_right_come_from_the_report(toy):
     doc, _, _ = toy
     s = doc["supply_sentence"]
     assert (s["share_low_pct"], s["share_high_pct"]) == (43, 44) and "43-44%" in s["text"]
-    card = {c["id"]: c for c in doc["scorecard"]}
+    card = {c["id"]: c for c in doc["how_right_are_we"]}
     assert card["app_riders_one_in"]["value"] == 44 and card["unchanged_level_share"]["value"] == 0.762
     assert card["range_coverage_heldout"]["value"] == 0.626 and "Not a confidence interval" in card["range_coverage_heldout"]["text"]
     assert card["load_factor_model"]["result"] == "miss" and card["load_factor_model"]["value"] == 0.54

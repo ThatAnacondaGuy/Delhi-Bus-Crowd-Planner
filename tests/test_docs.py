@@ -61,7 +61,7 @@ def test_rendered_documents_exist_and_have_no_placeholders(path):
 def test_every_template_renders_from_the_committed_report(tmp_path, tmpl):
     """A clean clone has the report and config but no manifest: every placeholder must still be fillable."""
     rep = report()["headline_numbers"]
-    numbers = render.config_numbers() | rep | {"run_id": "r", "code_version": "c", "pipeline_finished_ist": "t",
+    numbers = render.config_numbers() | rep | render.extra_numbers(REPO / "data" / "processed") | {"run_id": "r", "code_version": "c", "pipeline_finished_ist": "t",
                                                "pipeline_finished_date": "d"}
     out = tmp_path / "x.md"
     render.render_file(tmpl, out, numbers)
@@ -152,13 +152,15 @@ def test_technical_note_covers_the_required_sections():
 
 def test_readme_has_the_hero_demo_and_animated_diagrams():
     text = README.read_text(encoding="utf-8")
-    assert "See how crowded each stretch of your Delhi bus trip usually is" in text
+    assert "Stand at any Delhi bus stop: see which buses are coming" in text
     assert "https://huggingface.co/spaces/ThatAnacondaGuy/delhi-bus-crowd-planner" in text
     assert "https://github.com/ThatAnacondaGuy/Delhi-Bus-Crowd-Planner" in text
     assert "prefers-color-scheme: dark" in text and "architecture-dark.svg" in text and "how-it-works-dark.svg" in text
     assert "Aniket Ingale" in text and "Ashish Maurya" in text and "Team Kshama" in text
-    for level in ("Usually seats", "आमतौर पर सीट मिल जाती है", "Usually crowded", "आमतौर पर भारी भीड़", "No data", "जानकारी नहीं"):
+    for level in ("No crowd seen", "भीड़ नहीं दिखी", "Usually crowded", "आमतौर पर भारी भीड़", "No data", "जानकारी नहीं",
+                  "Seen often in tickets", "टिकटों में अक्सर दिखा"):
         assert level in text, level
+    assert "Usually seats" not in text and "Based on many tickets" not in text
 
 
 # ---------------------------------------------------------------- links and pictures resolve

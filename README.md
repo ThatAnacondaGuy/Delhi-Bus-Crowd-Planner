@@ -3,7 +3,7 @@
 
 # Delhi Bus Crowding Planner
 
-### See how crowded each stretch of your Delhi bus trip usually is — before you board.
+### Stand at any Delhi bus stop: see which buses are coming, which side to wait on, and how crowded the ride from here usually is. Honestly, with "no record" when we do not know.
 
 [![Transport Stack Hackathon 2026](https://img.shields.io/badge/Transport%20Stack%20Hackathon%202026-Problem%202-1f4e79)](https://delhi.transportstack.in/hackathon/)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-0f766e)](requirements.lock)
@@ -24,7 +24,7 @@
     <td align="center" width="62%"><img src="docs/assets/app-operator-view.png" alt="Operator view: ranked extra trips, corridor map with a time slider and route heat strip" width="520"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Commuter screen, Leave later.</b> The fastest bus is usually crowded; a bus 20 minutes later is usually standing. Shown only when a later bus is really better.</sub></td>
+    <td align="center"><sub><b>Commuter screen, Leave later.</b> The fastest bus is usually crowded; a bus 20 minutes later is usually standing. Offered only when our ranges for the two options do not overlap; otherwise we say they are about the same.</sub></td>
     <td align="center"><sub><b>Operator view.</b> Where one extra trip takes the most people out of crowded buses.</sub></td>
   </tr>
 </table>
@@ -49,6 +49,17 @@ Five journeys to try first (weekday):
 | 5 | Ambedkar Nagar → AIIMS | 09:00 | A **Less crowded** option that costs a few minutes |
 
 <p align="center"><img src="docs/assets/app-commuter-cp-to-anand-vihar.png" alt="Commuter screen: Connaught Place to ISBT Anand Vihar on a weekday at 18:00, with a Usually crowded chip, the crowded stretch named, and a Leave later card" width="240"><br><sub>Journey 2. The app tells you when it uses a nearby stop for the place you typed, as in the note at the top of the card.</sub></p>
+
+## At my stop
+
+Open the app at a bus stop and it lists the next buses there, which side of the road to wait on, and how crowded the ride from here usually is.
+
+- **Three ways in.** Stops near you (the three nearest, with distance), a stop name, or a bus number. Stops on opposite sides of a road are shown as sides, each named by where its buses go.
+- **Live now, or Timetable. Never mixed up.** A bus seen on the Delhi Open Transit Data live feed is shown with a time range such as "4-7 min", worked out from where it is along its route. A bus that is not moving, or is not heading to your stop, is not given minutes. A bus we cannot see is listed at its timetable time and labelled **Timetable**. If the live feed is old or off, the screen says so and shows timetable times only. Late at night fewer buses report, and about 38% of scheduled weekday trips were seen running in October, so timetable rows say that.
+- **A level per row, from the tickets.** Each row carries the usual crowding on the ride from this stop onward, for that route and hour, with how sure we are. It is the usual crowding, not the crowd on that bus: a live position shows where a bus is, not how full it is.
+- **A way on.** Tap a row for the next ten stops, and "Plan a trip from here" opens the planner with this stop filled in.
+
+The data behind it is served by `/v1/stops/near`, `/v1/stops/search` and `/v1/stops/{stop_id}/next`. Live positions are fetched by the server at most every 20 seconds, however many people look; the key and vehicle plates never leave the server.
 
 ## The problem
 
@@ -82,12 +93,14 @@ Every level is a word, dots and a colour, never colour alone, and each one comes
 
 | Level | Meaning | Hindi |
 |---|---|---|
-| ●○○ **Usually seats** | people on board stay under 70% of the seats, because some seats are reserved | आमतौर पर सीट मिल जाती है |
+| ●○○ **No crowd seen** | no crowd in the tickets we saw: people on board stay under 70% of the seats. A rough guess, never a promise of a seat | भीड़ नहीं दिखी |
 | ●●○ **Usually standing** | more than that, up to what the bus is rated to carry | आमतौर पर खड़े होकर जाना पड़ता है |
 | ●●● **Usually crowded** | more people than the bus is rated to carry | आमतौर पर भारी भीड़ |
-| ○○○ **No data** | not enough tickets or no bus scheduled; never shown as comfortable | जानकारी नहीं |
+| ○○○ **No data** | no usable record for this stretch at this hour: no ticket seen, or no bus that ran; never shown as comfortable | जानकारी नहीं |
 
-Each card also says **Based on many tickets** (कई टिकटों पर आधारित) or **Rough guess** (अंदाज़ा (कम टिकट)), names the crowded stretch, and offers three roles: **Fastest**, **Less crowded** and **Leave later**. A **Why?** sheet shows the people-on-board range against the bus's seats and rated total, and says plainly that the data is app tickets, scaled up.
+Each card also says **Seen often in tickets** (टिकटों में अक्सर दिखा) or **Rough guess** (अंदाज़ा (कम टिकट)), names the crowded stretch, and offers three roles: **Fastest**, **Less crowded** and **Leave later**. A **Why?** sheet shows the people-on-board range against the bus's seats and rated total, and says plainly that the data is app tickets, scaled up.
+
+**Two rules keep the chips honest.** A stretch at an hour with no bus that ran, or with no ticket seen, is **No data**, never "no crowd seen": a quiet count with no rider behind it says nothing. And "Seen often in tickets" needs at least 6 tickets behind the cell; with fewer, the card says Rough guess. After these rules 33% of the stretch-half-hours in our table are No data (it was 10% before), 3.5% are firm and the rest, 63%, are a rough guess. The same rule on the offers: **Less crowded** and **Leave later** appear only when the better option's range sits clearly below the fastest option's; where the two ranges overlap the card says they are about the same.
 
 ## What makes it trustworthy
 
@@ -134,17 +147,37 @@ Published ridership, the trips GPS shows actually ran, and a bus's crush capacit
 
 </details>
 
+### How right are we, in five numbers
+
+| What | Number | Reading |
+|---|---|---|
+| Tickets are about 1 in N riders | **1 in 44** | The base of every estimate; we scale up, never above what a bus holds |
+| Two different weeks, each alone: cells that keep their level | **76%** | Hit |
+| A held-out week lands inside our range | **63%** of cells | Partial. A range, **not a confidence interval** |
+| Fleet load factor against the published 0.78-0.89 | **0.54** | **Miss**, below the band |
+| Published DTC bus-km and our GPS check | agree on about **43-44%** of the timetable | DTC's own published figure against our GPS count of the trips that ran; DTC only |
+
 The full account, with method, assumptions, sensitivity tests and the checks that did not come out our way, is in the **[technical note](docs/TECHNICAL_NOTE.md)** and the generated **[validation report](data/processed/validation_report.md)**.
+
+## What open data adds: residents per bus that ran
+
+Join the WorldPop 2020 1 km population grid to the timetable and to the GPS check of which trips ran, and ask where the most residents share the fewest buses. For each populated 1 km cell inside Delhi's boundary we count the distinct scheduled trips that enter an 800 m buffer around its centre, give each the share of its route-hour seen running on weekdays, and divide the cell's residents by that. Each trip is counted once, not once per stop it passes.
+
+- **Most residents per bus that ran, in our model:** the cell around **IGNOU** has about 13,350 residents and about 6,322 residents for each bus that ran. The median across the 1,364 ranked cells is 19. The full ranked list, top and bottom, is in `data/processed/findings.json` and served at `/v1/findings`; every cell is in `data/processed/findings_cells.csv`.
+- **Not ranked, and said so:** 18 cells (133,962 residents) where the timetable lists buses but GPS saw none run; 2 cells where fewer than 1 bus a day ran in our model; cells under 2,000 residents; and 398 cells (1,443,991 residents) with no scheduled bus within 800 m. The rest, 92.7% of residents, live in a cell with a scheduled bus in reach.
+- **What it is not.** A modelled 2020 grid, not a stop catchment. Bus services only; Metro and RRTS are not counted. Residents only, not people who work, study or visit, which is why the centre of Delhi shows very few residents per bus. Edge cells may be served by stops outside Delhi that the timetable does not cover here. We also tried population against the model's crowding and it does not predict it, so we do not use population to estimate a level.
+
+Population: WorldPop (www.worldpop.org), 2020 1 km grid, Creative Commons Attribution 4.0; DOI 10.5258/SOTON/WP00647. Delhi boundary: © OpenStreetMap contributors (ODbL).
 
 ## Limits, stated plainly
 
-- **Most levels are a Rough guess.** Only 4.7% of scheduled bus-km rests on many tickets; 89% is a rough guess and 6.4% is No data. The card says which one it is.
+- **Most levels are a Rough guess, and a third have no record.** After the evidence rules above, 3.5% of stretch-half-hours rest on at least 6 tickets, 63% are a rough guess and 33% are No data. The card says which one it is. "No crowd seen" is always a rough guess.
 - **App tickets are about 1 in 44 riders.** We scale them up, never to more than a bus can hold. Women riding free, pass holders and cash riders are not in this data, so buses can be fuller than shown.
 - **Capped routes read low.** On 1,257 routes the scale is held to bus capacity; 59% of published DTC ridership and 73% of cluster ridership could not be placed.
 - **One month.** October 2026, which includes a festival season; weekends are thin.
 - **Timetables are templates.** The official run times are a straight-line template, so we take run times from ticket pairs. GPS runs about 1.08 to 1.24 times that clock on weekdays; we state it and do not apply it.
 - **GPS is a check, not ground truth.** About 38% of scheduled trips show up as having run; we use that to count buses.
-- **No live arrivals, no live load per bus.** Levels are what is *usually* so at that stretch and hour.
+- **Live arrivals are a range from a bus's position, not a promise.** There is no live load per bus: the level is what is *usually* so on that ride at that hour. The live feed covers fewer buses at night, so after 21:00 the rows are mostly the timetable and are labelled so.
 
 ## Quick start
 
@@ -169,24 +202,31 @@ Python 3.12 and [`uv`](https://docs.astral.sh/uv/). The raw ticket and GTFS file
    uvicorn src.api.main:app
    ```
 
+Optional, after step 5:
+
+- **The open-data finding.** Put the WorldPop 2020 1 km India grid (`ind_ppp_2020_1km.tif`, from worldpop.org, CC BY 4.0) in `data/raw/worldpop/` and run `python -m src.pipeline.findings`; it writes `data/processed/findings.json` and `findings_cells.csv`.
+- **Live buses at a stop.** Set the Open Transit Data key in the environment variable `OTD_API_KEY` (or put it on one line in `~/.otd_key`) before starting the server. Without a key the screen shows timetable times and says so.
+
 Tests: `python -m pytest`. Health check: `/v1/health` reports the data version and what is loaded. Interactive API docs: `/docs`.
 
 ## Repository map
 
 ```text
-src/pipeline/    the eight stages: clean, resolve, network, gps, loads, operator, validate, render
+src/pipeline/    the eight stages: clean, resolve, network, gps, loads, operator, validate, render;
+                 findings.py (residents per bus that ran), geotiff.py (a small numpy GeoTIFF reader)
+src/live/        At my stop: live feed cache, arrival ranges, stop index, timetable fallback
 src/routing/     the planner: frequency-based round search, option roles, headline rules
-src/api/         FastAPI service, /v1/plan, /v1/crowding, /v1/corridors, /v1/operator/trips
-frontend/        commuter screen (English and Hindi) and operator view; no build step
+src/api/         FastAPI service, /v1/plan, /v1/crowding, /v1/corridors, /v1/operator/trips, /v1/stops/*, /v1/findings
+frontend/        home, At my stop, planner and operator view (Hindi and English); no build step
 validation/      expectations.yaml, written down before the first full run
 docs/            technical note, proposal, figure and diagram scripts, docs/assets pictures
 deploy/          bundle builder for the demo (aggregates only)
-data/processed/  the small reports that are committed: validation report, coverage, data quality
+data/processed/  the small reports that are committed: validation report, coverage, data quality, findings
 data/gps_aggregates/  the committed GPS aggregate (trips that ran, by route and hour)
 tests/           unit, golden-journey and documentation tests
 ```
 
-<sub>README, technical note and proposal are rendered from `*.tmpl.md` templates by the last pipeline stage, so every number in them comes from the run that produced the tables (run `20261124-1340-fc8a433f`, code `b52923d`, finished 2026-11-24 13:40 IST).</sub>
+<sub>README, technical note and proposal are rendered from `*.tmpl.md` templates by the last pipeline stage, so every number in them comes from the run that produced the tables (run `20261209-1256-1f0fd5c1`, code `bff399f`, finished 2026-12-09 12:56 IST).</sub>
 
 ## Data and credit
 
@@ -197,13 +237,16 @@ tests/           unit, golden-journey and documentation tests
 | ONDC e-ticketing, October 2026 | 2,559,899 tickets, 2,753,606 passengers, 31 days, 2,259 route strings | No. Only aggregates |
 | Static GTFS, DTC and cluster | 2,574 routes, stops, timetables, shapes | No |
 | DTC bus GPS, October 2026 | Share of scheduled trips that ran, and run-time cross-check, from 10 sample days | Aggregate only |
+| Delhi Open Transit Data, live bus positions | Where buses are now, for the At my stop screen; positions only, vehicle plates are hashed on arrival and never stored or served | No |
+| WorldPop 2020 1 km population grid, CC BY 4.0 | Residents per 1 km cell, for the residents-per-bus finding | Aggregate results only (`findings.json`, `findings_cells.csv`) |
+| OpenStreetMap, Delhi boundary, ODbL | The outline that decides which grid cells are inside Delhi | A 17 KB outline in `src/pipeline/delhi_boundary.json` |
 | Economic Survey of Delhi 2025-26 and CAG audit | Published ridership, bus-km and load factor, used as outside checks | Cited in the technical note |
 
 No ticket-level or vehicle-level data is committed or served; every response is an aggregate by route, stretch, corridor or scheduled trip.
 
 ## Phase 2
 
-The aim is the same product with the evidence getting stronger: more months of tickets, so more cells rest on many tickets; a way to find out how many people really ride (a small on-bus count on a few corridors, if the transport department agrees); GPS stop times at scale to link a ticket to its exact trip; live arrival times; full Hindi stop search; and a hosted version that can serve many riders. The technical note lists them with the reason for each.
+The aim is the same product with the evidence getting stronger: more months of tickets, so more cells rest on many tickets; a way to find out how many people really ride (a small on-bus count on a few corridors, if the transport department agrees); GPS stop times at scale to link a ticket to its exact trip; a measured accuracy check of the live arrival ranges; full Hindi stop search; and a hosted version that can serve many riders. The technical note lists them with the reason for each.
 
 ## Team
 

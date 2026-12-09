@@ -3,7 +3,7 @@
 
 # Delhi Bus Crowding Planner
 
-<p class="tag">See how crowded each stretch of your Delhi bus trip usually is, before you board.</p>
+<p class="tag">Stand at any Delhi bus stop: see which buses are coming, which side to wait on, and how crowded the ride from here usually is. Honestly, with "no record" when we do not know.</p>
 
 <p class="meta">Transport Stack Hackathon 2026 · Phase 1 · Problem 2: a crowdedness-aware journey planner · Team Kshama: Aniket Ingale and Ashish Maurya (Ash), Pune</p>
 
@@ -19,12 +19,14 @@ Delhi riders choose buses by travel time alone, because no journey planner knows
 
 | <img src="assets/app-commuter-cp-to-anand-vihar.png" alt="Commuter screen with a Usually crowded chip and the crowded stretch named"> | <img src="assets/app-commuter-leave-later-mandi-house.png" alt="Commuter screen with a Leave later card"> | <img src="assets/app-operator-view.png" alt="Operator view: ranked extra trips and corridor map"> |
 |:-:|:-:|:-:|
-| **For a rider.** Three options per trip: Fastest, Less crowded, Leave later. Each has a level (Usually seats, Usually standing, Usually crowded or No data), the crowded stretch by name, and how sure we are. English and Hindi. | **Leave later.** Offered only when a later bus is really in a better level and still runs. A *Why?* sheet shows the people-on-board range against the bus's seats and rated total. | **For an operator.** The extra trips that take the most people out of crowded buses, a corridor map with a time slider and a route heat strip, with CSV export. |
+| **For a rider.** Three options per trip: Fastest, Less crowded, Leave later. Each has a level (No crowd seen, Usually standing, Usually crowded or No data), the crowded stretch by name, and how sure we are. English and Hindi. | **Leave later.** Offered only when a later bus is in a better level, still runs, and our ranges for the two options do not overlap. A *Why?* sheet shows the people-on-board range against the bus's seats and rated total. | **For an operator.** The extra trips that take the most people out of crowded buses, a corridor map with a time slider and a route heat strip, with CSV export. |
 
 </div>
 
-- **Crowding tables** for every route, direction, stretch and half hour, weekday and weekend, with an evidence state on every cell: *Based on many tickets*, *Rough guess* or *No data*. 3,384,288 rows, rebuilt by one command.
-- **Honest by design.** No value is invented; a stretch without evidence is *No data*, never shown as comfortable; every number in our documents is read from the pipeline's own output.
+- **Crowding tables** for every route, direction, stretch and half hour, weekday and weekend, with an evidence state on every cell: *Seen often in tickets*, *Rough guess* or *No data*. 3,384,288 rows, rebuilt by one command.
+- **At my stop.** Open it at a bus stop: the next buses, which side of the road to wait on, and the usual crowding on the ride from here. Buses seen on the Delhi Open Transit Data live feed come with a time range such as "4-7 min"; buses we cannot see are listed at their timetable time and labelled **Timetable**. Nearby stops, a stop name or a bus number get you in.
+- **Open data finding.** Where do the most residents share the fewest buses that actually ran? WorldPop's 2020 1 km grid joined to the timetable and to our GPS check of which trips ran: the median ranked cell has 19 residents per bus that ran, and the cell around IGNOU has about 6,322. A modelled grid, bus services only, not a stop catchment. Population: WorldPop, CC BY 4.0.
+- **Honest by design.** No value is invented; a stretch with no bus that ran or no ticket seen is *No data*, never shown as comfortable, and "No crowd seen" is always a rough guess; every number in our documents is read from the pipeline's own output.
 
 <div class="keep">
 
@@ -65,20 +67,22 @@ Each ticket says where a rider boarded and got off. We spread it over the stretc
 | Published DTC bus-km | **Hit**: within the band once GPS measured the trips that ran (the timetable alone was 2.29 times the published figure); GPS and the published figure are independent |
 | Published fleet load factor (0.78–0.89) | **Miss**: 0.54. Published ridership, GPS trips and bus capacity do not fit together, so on capped routes crowding shown is a lower estimate |
 | Ten researched busy corridors | 10 of 10 by our rule, but chance alone gives 10.0, so we also report: 19% of corridor stretches are in the top decile (chance 10%); 7 of 10 hit with both ends on the corridor |
+| Residents per bus that ran, and DTC's own bus-km | DTC's published bus-km and our GPS check agree on about 43-44% of the timetable (DTC only) |
 | Week to week, two different weeks | 76% unchanged; a held-out week lands in our range in 63% of cells |
 
 </div>
 
 ## Limits, stated plainly
 
-- **Most levels are a Rough guess:** only 4.7% of bus-km rests on many tickets, 89% is a rough guess and 6.4% is No data. The card says which.
+- **Most levels are a Rough guess, and a third have no record:** after our evidence rules (no bus that ran or no ticket seen is No data; "seen often" needs 6 tickets), 3.5% of stretch-half-hours are firm, 63% a rough guess and 33% No data. The card says which.
+- **Live arrivals are ranges from a bus's position, not promises**, and fewer buses report at night. There is no live load per bus.
 - **App tickets only.** Women riding free, pass holders and cash riders are not in the data, so buses can be fuller than shown.
 - **Capped routes read low:** on 1,257 routes the scale is held to bus capacity; 59% of DTC and 73% of cluster published ridership could not be placed.
 - **One month**, a festival-season October. Timetable times are a template, so run times come from ticket pairs; GPS runs about 1.08–1.24 times that clock on weekdays and we say so instead of applying it.
 
 ## Phase 2
 
-An on-bus count on a few corridors to replace our one unverifiable step, the scale-up from app riders to everyone; more months of tickets so more cells rest on many tickets; GPS stop times to link a ticket to its exact trip; free-ride and pass counts by route if the operator can share them; live arrivals and load; full Hindi stop search; and a hosted service for many riders. The technical note gives the reason for each.
+An on-bus count on a few corridors to replace our one unverifiable step, the scale-up from app riders to everyone; more months of tickets so more cells rest on many tickets; GPS stop times to link a ticket to its exact trip; free-ride and pass counts by route if the operator can share them; a measured accuracy check of the live arrival ranges and live load per bus; full Hindi stop search; and a hosted service for many riders. The technical note gives the reason for each.
 
 ## Links and credit
 
@@ -92,4 +96,4 @@ An on-bus count on a few corridors to replace our one unverifiable step, the sca
 
 </div>
 
-<p class="credit">Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing. Aggregates only: no ticket-level or vehicle-level data is published. Figures rendered from run 20261124-1340-fc8a433f, code b52923d, 2026-11-24.</p>
+<p class="credit">Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing. Live positions: Delhi Open Transit Data. Population: WorldPop 2020 1 km grid, CC BY 4.0 (DOI 10.5258/SOTON/WP00647). Delhi boundary: (c) OpenStreetMap contributors, ODbL. Aggregates only: no ticket-level or vehicle-level data is published. Figures rendered from run 20261209-1256-1f0fd5c1, code bff399f, 2026-12-09.</p>

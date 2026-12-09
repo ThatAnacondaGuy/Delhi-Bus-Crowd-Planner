@@ -1,0 +1,128 @@
+{
+ "ticket_table": {
+  "t_show": 1,
+  "t_firm": 6,
+  "cells": 3384288,
+  "buckets": [
+   {
+    "tickets": "0",
+    "cells": 825703,
+    "before": {
+     "seats": 565638,
+     "no_data": 186599,
+     "crowded": 73466
+    },
+    "after": {
+     "no_data": 825703
+    },
+    "firm_before": 38235,
+    "firm_after": 0
+   },
+   {
+    "tickets": "1-2",
+    "cells": 616104,
+    "before": {
+     "seats": 405868,
+     "no_data": 92455,
+     "crowded": 82655,
+     "standing": 35126
+    },
+    "after": {
+     "seats": 405868,
+     "no_data": 142924,
+     "standing": 35126,
+     "crowded": 32186
+    },
+    "firm_before": 38545,
+    "firm_after": 0
+   },
+   {
+    "tickets": "3-5",
+    "cells": 404026,
+    "before": {
+     "seats": 292162,
+     "crowded": 62851,
+     "standing": 24956,
+     "no_data": 24057
+    },
+    "after": {
+     "seats": 292162,
+     "no_data": 56838,
+     "crowded": 30070,
+     "standing": 24956
+    },
+    "firm_before": 35906,
+    "firm_after": 0
+   },
+   {
+    "tickets": "6-19",
+    "cells": 697544,
+    "before": {
+     "seats": 514208,
+     "crowded": 88319,
+     "standing": 76984,
+     "no_data": 18033
+    },
+    "after": {
+     "seats": 514208,
+     "standing": 76984,
+     "no_data": 64059,
+     "crowded": 42293
+    },
+    "firm_before": 62740,
+    "firm_after": 20435
+   },
+   {
+    "tickets": "20+",
+    "cells": 840911,
+    "before": {
+     "seats": 410307,
+     "standing": 280372,
+     "crowded": 145275,
+     "no_data": 4957
+    },
+    "after": {
+     "seats": 410307,
+     "standing": 280372,
+     "crowded": 107615,
+     "no_data": 42617
+    },
+    "firm_before": 135038,
+    "firm_after": 98103
+   }
+  ],
+  "no_data_share_before": 0.0964,
+  "no_data_share_after": 0.3345,
+  "zero_bus_cells": 246090,
+  "firm_share_before": 0.0917,
+  "firm_share_after": 0.035
+ },
+ "offers": {
+  "departures": [
+   "09:00",
+   "18:00"
+  ],
+  "before": {
+   "hubs": 16,
+   "unresolved": 0,
+   "queries": 480,
+   "with_less_crowded": 327,
+   "with_leave_later": 64,
+   "with_any_offer": 341,
+   "fastest_no_data": 0,
+   "fastest_firm_crowded": 14,
+   "fastest_firm_crowded_with_offer": 11
+  },
+  "after": {
+   "hubs": 16,
+   "unresolved": 0,
+   "queries": 480,
+   "with_less_crowded": 182,
+   "with_leave_later": 10,
+   "with_any_offer": 187,
+   "fastest_no_data": 6,
+   "fastest_firm_crowded": 10,
+   "fastest_firm_crowded_with_offer": 8
+  }
+ }
+}
