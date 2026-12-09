@@ -14,6 +14,9 @@ NEEDED = [PATHS.processed / "stretch_crowding.parquet", PATHS.planner_dir / "can
           PATHS.planner_dir / "places.parquet"]
 pytestmark = pytest.mark.skipif(not all(p.exists() for p in NEEDED), reason="real processed data is not present")
 
+# Finals honesty fixes: the range rule drops "leave later" / "less crowded" offers whose people range overlaps the
+# fastest option's (Connaught Place -> ISBT Anand Vihar and Mandi House -> Laxmi Nagar lost their leave-later card);
+# the evidence mask changed none of these five headlines.
 # (from, to, depart, day) -> the resolved place names, then one (roles, headline level, evidence) per option, in order.
 GOLDEN = {
     ("ISBT Anand Vihar", "Connaught Place", "18:00", "weekday"): (
@@ -21,13 +24,13 @@ GOLDEN = {
         [(["fastest"], "standing", "rough"), (["less_crowded"], "seats", "rough")]),
     ("Connaught Place", "ISBT Anand Vihar", "18:00", "weekday"): (
         ("Shivaji Stadium Terminal", "ISBT Anand Vihar"),
-        [(["fastest", "less_crowded"], "crowded", "rough"), (["leave_later"], "standing", "rough")]),
+        [(["fastest", "less_crowded"], "crowded", "rough")]),
     ("Ambedkar Nagar", "ITO", "09:00", "weekday"): (
         ("Ambedkar Nagar Terminal", "ITO Ring Road"),
         [(["fastest"], "standing", "rough")]),
     ("Mandi House", "Laxmi Nagar", "18:00", "weekday"): (
         ("Mandi House", "Laxmi Nagar X-ing"),
-        [(["fastest"], "crowded", "rough"), (["leave_later"], "standing", "many_tickets")]),
+        [(["fastest"], "crowded", "rough")]),
     ("Ambedkar Nagar", "AIIMS", "09:00", "weekday"): (
         ("Ambedkar Nagar Terminal", "AIIMS"),
         [(["fastest"], "crowded", "rough"), (["less_crowded"], "standing", "rough")]),

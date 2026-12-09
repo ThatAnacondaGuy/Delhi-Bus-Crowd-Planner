@@ -23,10 +23,10 @@ def _hhmm(s):
     return int(h) * 60 + int(m)
 
 
-def crowd(route_id, seq, low, mid, high, windows=None, day="weekday", flags=""):
+def crowd(route_id, seq, low, mid, high, windows=None, day="weekday", flags="", tickets=20, buses=2.0):
     wins = WEEKDAY_WINDOWS if windows is None else windows
     return [dict(route_id=route_id, seq=seq, day_type=day, window_start_min=w, people_low=low, people_mid=mid,
-                 people_high=high, flags=flags) for w in wins]
+                 people_high=high, flags=flags, tickets=tickets, buses=buses) for w in wins]
 
 
 def build_export(tmp_path, gtfs_dir, con, rows, factors=None, rho=True):
@@ -433,3 +433,68 @@ def test_daily_trips_counted_per_route_not_per_hour(tmp_path, toy_gtfs_dir, con)
 def test_min_daily_trips_constant_lives_in_config():
     from src.pipeline import config
     assert config.MIN_DAILY_TRIPS == 3 and pl.MIN_DAILY_TRIPS == config.MIN_DAILY_TRIPS
+
+
+# ---------------------------------------------------------------- evidence mask in the planner
+
+def one_route(tickets=20, buses=2.0, low=40, mid=45, high=50):
+    return [r for s in (1, 2, 3, 4) for r in crowd(101, s, low, mid, high, tickets=tickets, buses=buses)]
+
+
+def test_no_tickets_means_no_data_not_a_quiet_ride(make):
+    res = make(one_route(tickets=0, low=0, mid=0, high=0)).plan("Alpha Terminal", "Echo Depot", "08:00", "weekday")
+    opt = by_role(res, "fastest")
+    assert opt["headline"] == {"level": "no_data", "evidence": "none", "stretch": opt["headline"]["stretch"]}
+    assert all(s["level"] == "no_data" and s["evidence"] == "none" and s["people"] is None
+               for leg in bus_legs(opt) for s in leg["segments"])
+
+
+def test_no_bus_that_ran_means_no_data_not_crowded(make):
+    res = make(one_route(buses=0.0, low=90, mid=95, high=100)).plan("Alpha Terminal", "Echo Depot", "08:00", "weekday")
+    levels = {s["level"] for leg in bus_legs(by_role(res, "fastest")) for s in leg["segments"]}
+    assert levels == {"no_data"}
+    assert by_role(res, "fastest")["headline"]["level"] == "no_data"
+
+
+def test_few_tickets_keep_their_level_but_are_never_firm(make):
+    res = make(one_route(tickets=3)).plan("Alpha Terminal", "Echo Depot", "08:00", "weekday")
+    opt = by_role(res, "fastest")
+    segs = [s for leg in bus_legs(opt) for s in leg["segments"]]
+    assert {s["level"] for s in segs} == {"standing"} and {s["evidence"] for s in segs} == {"rough"}
+    assert all("few_tickets" in s["flags"] for s in segs)
+    assert opt["headline"]["level"] == "standing" and opt["headline"]["evidence"] == "rough"
+
+
+def test_enough_tickets_can_be_firm(make):
+    from src.pipeline.config import T_FIRM
+    res = make(one_route(tickets=T_FIRM)).plan("Alpha Terminal", "Echo Depot", "08:00", "weekday")
+    opt = by_role(res, "fastest")
+    assert opt["headline"]["evidence"] == "many_tickets"
+    assert all("few_tickets" not in s["flags"] for leg in bus_legs(opt) for s in leg["segments"])
+
+
+# ---------------------------------------------------------------- the range rule
+
+def test_less_crowded_not_offered_when_ranges_overlap(make):
+    # 101: 50-80 people (standing to crowded, mid crowded); 301 (a smaller bus): all standing -> ranges touch
+    p = make(bravo_charlie_rows((50, 70, 80), (20, 25, 30)))
+    res = p.plan("Bravo Market", "Charlie Chowk", "08:00", "weekday")
+    assert by_role(res, "less_crowded") is None
+    assert by_role(res, "fastest")["headline"]["level"] == "crowded"
+    assert [o["roles"] for o in res["options"]] == [["fastest"]]       # not "fastest and least crowded" either
+
+
+def test_less_crowded_offered_when_ranges_are_apart(make):
+    p = make(bravo_charlie_rows((70, 80, 90), (20, 25, 30)))
+    res = p.plan("Bravo Market", "Charlie Chowk", "08:00", "weekday")
+    assert bus_legs(by_role(res, "less_crowded"))[0]["route"] == "D-005UP"
+
+
+def test_leave_later_not_offered_when_ranges_overlap(make):
+    rows = []
+    for s in (1, 2, 3, 4):
+        rows += crowd(101, s, 40, 70, 90, windows=[w for w in WEEKDAY_WINDOWS if w < 540])
+        rows += crowd(101, s, 30, 30, 30, windows=[w for w in WEEKDAY_WINDOWS if w >= 540])
+    res = make(rows).plan("Alpha Terminal", "Echo Depot", "08:00", "weekday")
+    assert by_role(res, "fastest")["headline"]["level"] == "crowded"
+    assert by_role(res, "leave_later") is None                         # later is standing, fastest could be standing

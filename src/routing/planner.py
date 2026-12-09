@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.pipeline.config import BUS_SPECS, MIN_DAILY_TRIPS, PLACE_RADIUS_M, WINDOWS
+from src.routing.evidence_mask import is_firm_ok, is_masked
 from src.pipeline.loads import _level_v, evidence as _evidence, level as _level
 from src.pipeline.network import Clock
 
@@ -46,6 +47,7 @@ NSLOT = 1440 // GRID
 HOURS = 30                      # passings can run past midnight
 DAYS = ("weekday", "weekend")
 INF = float("inf")
+FEW_TICKETS = "few_tickets"     # a shown stretch-window rests on fewer than T_FIRM tickets: never firm evidence
 
 
 class PlaceNotFound(KeyError):
@@ -160,6 +162,15 @@ def headline_of(segs: list[dict], field: str) -> dict:
 
 def _rank(level: str) -> int:
     return RANK.get(level, -1)
+
+
+def clearly_better(alt: dict, fastest: dict) -> bool:
+    """The range rule: an option is offered as less crowded only when even its worst plausible headline (upper end
+    of the people range) is a better level than the fastest option's best plausible one (lower end). Where the two
+    ranges overlap the options are about the same and no trade-off is offered. Unknown (No data) never qualifies."""
+    alt_hi = headline_of(alt["segs"], "lvl_hi")["level"]
+    fast_lo = headline_of(fastest["segs"], "lvl_lo")["level"]
+    return 0 <= _rank(alt_hi) < _rank(fast_lo)
 
 
 # ---------------------------------------------------------------- the planner
@@ -341,7 +352,8 @@ class Planner:
                                 key=lambda n: -max(self.place_routes[p] for p, nm in self.place_name.items() if nm == n))
 
     def _load_crowding(self, f: Path) -> None:
-        cols = ["route_id", "seq", "day_type", "window_start_min", "people_low", "people_mid", "people_high", "flags"]
+        cols = ["route_id", "seq", "day_type", "window_start_min", "people_low", "people_mid", "people_high", "flags",
+                "tickets", "buses"]
         sc = pd.read_parquet(f, columns=cols)
         start = pd.Series(self.r_row0, index=self.route_ids)
         self.crowd, self.wgrid = {}, {}
@@ -361,6 +373,16 @@ class Planner:
                 a = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
                 a[row, j] = g[k].to_numpy(dtype=np.float32)
                 arrs[k] = a
+            # the evidence mask (src/routing/evidence_mask.py): no bus ran or no ticket seen -> unknown (No data);
+            # a shown cell with fewer than T_FIRM tickets can never be firm evidence
+            tix = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
+            bus = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
+            tix[row, j] = g["tickets"].to_numpy(dtype=np.float32)
+            bus[row, j] = g["buses"].to_numpy(dtype=np.float32)
+            masked = is_masked(tix, bus)
+            for k in arrs:
+                arrs[k][masked] = np.nan
+            few = ~masked & ~is_firm_ok(tix)
             fl = np.zeros((self.n_rows, nwin), dtype=np.uint16)
             codes = []
             for s in g["flags"].fillna("").astype(str):
@@ -369,7 +391,7 @@ class Planner:
                 codes.append(self.flag_names.index(s))
             fl[row, j] = np.asarray(codes, dtype=np.uint16)
             self.crowd[day] = dict(step=step, nwin=nwin, low=arrs["people_low"], mid=arrs["people_mid"],
-                                   high=arrs["people_high"], flag=fl)
+                                   high=arrs["people_high"], flag=fl, few=few)
             self.wgrid[day] = self._weight_grid(self.crowd[day], seats, rated)
 
     @staticmethod
@@ -568,6 +590,8 @@ class Planner:
         flags = set()
         for j, _ in use:
             flags.update(x for x in self.flag_names[int(c["flag"][row, j])].split(",") if x)
+            if c["few"][row, j]:
+                flags.add(FEW_TICKETS)
         return vals[0], vals[1], vals[2], flags
 
     # -------------------------------------------------------------- waits
@@ -749,8 +773,10 @@ class Planner:
                 else:
                     low, mid, high, flags = got_c
                     fl = sorted(flags)
+                    ev = _evidence(low, high, spec, fl, False)
                     rec.update(people=[_r(low), _r(mid), _r(high)], lvl=_level(mid, spec), lvl_lo=_level(low, spec),
-                               lvl_hi=_level(high, spec), evidence=_evidence(low, high, spec, fl, False), flags=fl)
+                               lvl_hi=_level(high, spec), flags=fl,
+                               evidence="rough" if ev == "many_tickets" and FEW_TICKETS in fl else ev)
                 lseg.append(rec)
                 segs.append(rec)
                 t += m
@@ -870,7 +896,11 @@ class Planner:
             alts.append(t)
         if not alts:
             return None
-        pool = alts + [fastest]
+        better = [t for t in alts if clearly_better(t, fastest)]      # range rule: overlapping ranges = about the same
+        if not better:
+            # no alternative is clearly better; "fastest and least crowded" only if none has fewer crowded minutes
+            return fastest if min(t["tally"] for t in alts) >= fastest["tally"] else None
+        pool = better + [fastest]
         return min(pool, key=lambda t: (t["tally"], t["arrive"], t is not fastest))
 
     def _leave_later(self, fastest: dict, dep: float, day: str):
@@ -887,7 +917,7 @@ class Planner:
             if t["arrive"] - t["dep"] > fast_min + max(10.0, 0.25 * fast_min):
                 continue                     # waiting for a rare bus can make it hours slower; not a useful offer
             lo, mid, hi = (headline_of(t["segs"], f)["level"] for f in ("lvl_lo", "lvl", "lvl_hi"))
-            if lo == mid == hi and _rank(mid) >= 0 and _rank(mid) < RANK[base]:
+            if lo == mid == hi and _rank(mid) >= 0 and _rank(mid) < RANK[base] and clearly_better(t, fastest):
                 return t
         return None
 
