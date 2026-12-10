@@ -36,7 +36,7 @@ Transport Stack Hackathon 2026 · Phase 1 · Problem 2 · Aniket Ingale and Ashi
 | Paper | #f6f5f1 | background of app and diagram scenes |
 | Ink | #1d2327 | text on paper |
 | Accent blue | #1f4e79 | links, selected states, titles |
-| Seats teal | #0f766e | *Usually seats*, hits, data in motion |
+| Seats teal | #0f766e | *No crowd seen*, hits, data in motion |
 | Standing amber | #b45309 | *Usually standing*, caution |
 | Crowded dark red | #8f1d1d | *Usually crowded*, the miss |
 | No data grey | #5f6670 | *No data*, secondary text |
@@ -77,7 +77,7 @@ Timecodes are minutes:seconds; frames are at 30 fps. *Type* is how the scene is 
 | 02 | 0:10–0:19 | 300–570 | KT | Title builds word by word over paper; the level chip family appears small beneath | `Delhi Bus Crowding Planner` and the tagline | Name and promise | Music enters on the downbeat, warm and calm | 12-frame dissolve |
 | 03 | 0:19–0:34 | 570–1020 | MG | The sentence *Nobody counts people on Delhi buses*; then three source cards (tickets, timetable, GPS) with packets flowing along arrows into the pipeline and out to the planner | `Nobody counts people on Delhi buses`, `2,559,899 app tickets · October 2026`, `Timetable · GPS` | The data we do have | Soft pulse; packet blips light and rhythmic | Push through the pipeline box |
 | 04 | 0:34–0:58 | 1020–1740 | MG | One ticket's story in five steps: ticket, stretches, scaled up, against seats and rated total, level chip | Step captions; `about 1 in 44 riders`; the chip `●●○ Usually standing` | How a ticket becomes a level | Pulse builds a little; a tick on each step | The final chip grows; match cut to the phone |
-| 05 | 0:58–1:46 | 1740–3180 | SC + MG | The commuter planner on a phone: the brief's example; the reverse; *Why?*; *Leave later*; evidence labels; Hindi; the chip family insert | Big captions beside the phone (section 6) | Five short lines, one per shot | Music at its fullest; taps on every press; a soft chime on *Usually seats* | Slide phone off to the left |
+| 05 | 0:58–1:46 | 1740–3180 | SC + MG | The commuter planner on a phone: the brief's example; the reverse; *Why?*; *Leave later*; evidence labels; Hindi; the chip family insert | Big captions beside the phone (section 6) | Five short lines, one per shot | Music at its fullest; taps on every press; a soft chime on *No crowd seen* | Slide phone off to the left |
 | 06 | 1:46–2:08 | 3180–3840 | SC + MG | The operator view: ranked extra trips, the time slider sweeping the corridor map from morning to evening | `578DOWN · 08:30`, `19,589 crowded rider-minutes removed`, `7,363 riders moved down a level` | Where one extra trip helps most | Music steady; a low whoosh on the slider sweep | 12-frame dissolve to dusk ink |
 | 07 | 2:08–2:38 | 3840–4740 | MG + KT | The checklist written before the first run: hits tick teal; the load factor flips to a dark red *Miss*; the number line shows 0.54 against the published band; the corridor line is struck through and replaced by the stricter reading | `Hit`, `Miss`, `0.54`, `0.78–0.89`, `10.0 of 10`, `19% vs 10%`, `7 of 10`, `No field count was possible.` | Written down first; hits; the miss; no field count | Music drops to one held note under the miss, then resolves | Dissolve to paper |
 | 08 | 2:38–2:51 | 4740–5130 | MG | A bar of all weekday bus-km: a sliver of many tickets, most of it Rough guess, a little No data; then four Phase 2 chips | `89% Rough guess`, `4.7% many tickets`, `6.4% No data`, `More months · On-bus count · Live arrivals` | Honest limits; what is next | Music lifts toward the resolution | Hard cut on a beat |
@@ -133,7 +133,7 @@ Timecodes are minutes:seconds; frames are at 30 fps. *Type* is how the scene is 
 > We spread it over the stretches they rode, / then scale app riders up to everyone on board — / never more than a bus can **hold**. //
 > Set that against the seats, / and you get one word, / three dots, / and a colour.
 
-> HI: आमतौर पर सीट मिल जाती है। आमतौर पर खड़े होकर जाना पड़ता है। आमतौर पर भारी भीड़।
+> HI: भीड़ नहीं दिखी। आमतौर पर खड़े होकर जाना पड़ता है। आमतौर पर भारी भीड़।
 
 [Tone: explain it like you would to a friend across a table. The three Hindi levels, if used, play over the chip family on screen in scene 05e rather than here; they are listed so they are recorded once.]
 **Cut first:** "and a colour" is the tagline: keep it; trim "never more than a bus can hold" last.
@@ -183,7 +183,7 @@ Record the five parts one after another in one file, with a second and a half of
 > Most levels are a rough guess, / and buses can be **fuller** than shown. //
 > Next: more months of tickets, / an on-bus count, / live arrivals.
 
-> HI: ज़्यादातर अनुमान ही हैं — अंदाज़ा (कम टिकट)।
+> HI: ज़्यादातर अनुमान ही हैं — अंदाज़ा।
 
 [Tone: plain and forward-looking, like closing a notebook. Do not apologise.]
 **Cut first:** "live arrivals."
@@ -221,7 +221,7 @@ Everything is built in Remotion as React components at 1920×1080, 30 fps, 5400 
 - Paper background wipes in from the left over 15 frames.
 - `Delhi Bus Crowding Planner`, 96 px, accent blue, reveals word by word: each word rises 24 px and fades in over 12 frames, 8 frames apart, `out-cubic`.
 - Frame 60: the tagline, 44 px ink, fades in line by line (12 frames each).
-- Frame 120: the chip family (`●○○ Usually seats`, `●●○ Usually standing`, `●●● Usually crowded`, `○○○ No data` with a dashed grey outline) pops in at 50 percent size, `spring-soft`, 6 frames apart; they sit small under the title like a legend.
+- Frame 120: the chip family (`●○○ No crowd seen`, `●●○ Usually standing`, `●●● Usually crowded`, `○○○ No data` with a dashed grey outline) pops in at 50 percent size, `spring-soft`, 6 frames apart; they sit small under the title like a legend.
 - Frame 240–270: 12-frame dissolve.
 
 ### Scene 03 · What we have (450 frames)
@@ -247,11 +247,11 @@ Geometry from `how-it-works.svg` (viewBox 960×440, scale 2 for 1920×880 centre
 - **Layout.** A drawn phone frame (a plain rounded rectangle, no brand device) on the left, 450×960; the capture plays inside it. On the right a column of captions, 40–56 px, ink on paper. Frame content comes from `OffthreadVideo` clips (section 6). Paper background; a very light drop shadow under the phone.
 - **Each shot.** Phone slides in from the left on 5a (24 frames, `out-cubic`) and stays for the whole scene. Captions change per shot: fade out 6 frames, fade in 12 frames.
 - **Tap ring.** A ring (56 px, accent blue, 3 px) scales from 60 percent to 140 percent and fades over 12 frames at every tap position; add a small `tap` sound.
-- **5a.** Caption `Fastest: Usually standing` then `Less crowded: Usually seats`. Push-in on each chip (scale 100 to 118 over 30 frames, `in-out-cubic`), the other half of the screen dims to 70 percent.
+- **5a.** Caption `Fastest: Usually standing` then `Less crowded: No crowd seen`. Push-in on each chip (scale 100 to 118 over 30 frames, `in-out-cubic`), the other half of the screen dims to 70 percent.
 - **5b.** Caption `The same road, the other direction`. After the tap, the chip colour crossfades over 8 frames to dark red; the *Leave later* card slides up 40 px (18 frames, `spring-soft`) and a highlight ring pulses once.
 - **5c.** The *Why?* sheet rises (24 frames, `out-cubic`). Callout lines draw to `about 1 in 44 riders`, the people-on-board range, `seats`, `rated total`. Zoom into the sheet text (scale 100 to 130).
 - **5d.** Split caption: `Fastest · Usually crowded` then `Leave later · Usually standing`; between them a thin arrow draws from the first chip to the second.
-- **5e.** The phone slides left and shrinks to 70 percent (24 frames). **Chip family:** four large chips stack in a column, 12 frames apart, each with its Hindi (`आमतौर पर सीट मिल जाती है`, `आमतौर पर खड़े होकर जाना पड़ता है`, `आमतौर पर भारी भीड़`, `जानकारी नहीं`). A small label crossfades beside the chips: `Rough guess · अंदाज़ा (कम टिकट)` and `Based on many tickets · कई टिकटों पर आधारित`. The `No data` chip pulses once (its dashed outline draws around it over 24 frames) as the voice says "No data". A final 24-frame slide-off to the left clears the stage.
+- **5e.** The phone slides left and shrinks to 70 percent (24 frames). **Chip family:** four large chips stack in a column, 12 frames apart, each with its Hindi (`भीड़ नहीं दिखी`, `आमतौर पर खड़े होकर जाना पड़ता है`, `आमतौर पर भारी भीड़`, `जानकारी नहीं`). A small label crossfades beside the chips: `Rough guess · अंदाज़ा` and `Seen often in tickets · टिकटों में अक्सर दिखा`. The `No data` chip pulses once (its dashed outline draws around it over 24 frames) as the voice says "No data". A final 24-frame slide-off to the left clears the stage.
 
 ### Scene 06 · The operator view (660 frames)
 
@@ -323,7 +323,7 @@ Geometry from `how-it-works.svg` (viewBox 960×440, scale 2 for 1920×880 centre
 | 01 | Street ambience from frame 0 (distant traffic, a horn); an air brake as the bus arrives; doors opening |
 | 03 | Soft blips as packets enter the pipeline (a short high sine, a different pitch per source) |
 | 04 | One tick per step, five in all; a soft rising tone as the crowd forms |
-| 05 | A tap sound on each tap ring; a gentle chime on *Usually seats*; a low note on *Usually crowded* |
+| 05 | A tap sound on each tap ring; a gentle chime on *No crowd seen*; a low note on *Usually crowded* |
 | 06 | A count-up tick under each number; a low whoosh under the slider sweep |
 | 07 | A soft tick on each hit; silence, then one low note on *Miss* |
 | 09 | The final chord rings; nothing else |
@@ -379,7 +379,7 @@ ffmpeg -i out/silent.mp4 -i audio/mix.wav -c:v copy -c:a aac -b:a 192k -shortest
 **Checks before export.**
 
 - Every number on screen is in section 11 and matches the README and the technical note. Nothing else is typed.
-- The words are the app's words: *Usually seats*, *Usually standing*, *Usually crowded*, *No data*, *Rough guess*, *Based on many tickets*, *Fastest*, *Less crowded*, *Leave later*.
+- The words are the app's words: *No crowd seen*, *Usually standing*, *Usually crowded*, *No data*, *Rough guess*, *Seen often in tickets*, *Fastest*, *Less crowded*, *Leave later*.
 - No level is shown by colour alone. Nothing on screen is smaller than 32 px; titles sit in the safe area.
 - The word *accuracy* never appears on screen, in captions or in the voice, and neither do the technical names the README leaves out.
 - The honest scenes (07 and 08) are as large and as slow as the proud ones.

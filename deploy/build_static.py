@@ -47,12 +47,12 @@ SHOWN_PER_OPERATOR = 20       # rows the operator screen draws; their routes get
 CORRIDOR_LIMIT = 1000         # busiest corridor stretches per window (the API allows 5,000; the 200 MB budget decides)
 LFS_BYTES = 10 * 1024 * 1024  # Hugging Face wants Git LFS above this size
 # The five demo journeys (frontend/app.js PRESETS) use these; all are also hubs in src/pipeline/hubs.yaml.
-DEMO_PLACES = ("ISBT Anand Vihar", "Connaught Place", "Ambedkar Nagar", "ITO", "Mandi House", "Laxmi Nagar", "AIIMS")
+DEMO_PLACES = ("ISBT Anand Vihar", "Connaught Place", "Ambedkar Nagar", "ITO", "Chirag Delhi", "Shivaji Stadium Terminal", "AIIMS")
 # Well-known places beyond the hubs; each is a GTFS place name that the planner resolves on its own.
 EXTRA_PLACES = ("Lajpat Nagar", "Rajouri Garden", "Hauz Khas", "Nangloi", "Jhandewalan", "Old Delhi Railway Station",
                 "Jama Masjid", "Peeragarhi", "Nizamuddin Railway Station", "Azadpur Terminal")
 PAGES = ("index.html", "operator.html")
-ASSETS = ("app.css", "app.js", "operator.css", "operator.js", "data.js")
+ASSETS = ("app.css", "app.js", "common.js", "stop.css", "stop.js", "operator.css", "operator.js", "data.js")
 
 
 def slug(name: str) -> str:

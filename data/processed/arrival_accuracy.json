@@ -1,0 +1,145 @@
+{
+ "what": "Live arrival ranges against when buses actually reached the stop, on recorded GPS days.",
+ "method": "The arrival engine that serves At my stop is given the recorded positions up to each sample time and asked when each shown bus will reach a stop; the answer is compared with the time that same bus's position along its route reached the stop afterwards. Error is actual minus predicted: positive means the bus was later than predicted.",
+ "recorded_days": [
+  {
+   "date": "2026-10-21",
+   "day_type": "weekday"
+  },
+  {
+   "date": "2026-10-22",
+   "day_type": "weekday"
+  },
+  {
+   "date": "2026-10-27",
+   "day_type": "weekday"
+  },
+  {
+   "date": "2026-10-11",
+   "day_type": "weekend"
+  },
+  {
+   "date": "2026-10-04",
+   "day_type": "weekend"
+  }
+ ],
+ "stops_sampled_per_day": 30,
+ "sample_every_min": 15,
+ "sample_from": "06:00",
+ "sample_to": "22:00",
+ "pairs_with_live_bus": 1226,
+ "unmatched": 4,
+ "shown_half_widths_min": {
+  "under 8 min": 2.5,
+  "8 to 15 min": 5.0,
+  "15 to 30 min": 8.5
+ },
+ "suggested_half_widths_min": {
+  "under 8 min": 2.5,
+  "8 to 15 min": 5.0,
+  "15 to 30 min": 8.5
+ },
+ "overall": {
+  "shown": 31946,
+  "timed": 29388,
+  "not_timed": 897,
+  "no_show": 1661,
+  "no_show_rate": 0.0535,
+  "inside_shown_range_share": 0.8045,
+  "median_error_min": -0.13,
+  "median_abs_error_min": 1.99,
+  "p80_abs_error_min": 5.4,
+  "p90_abs_error_min": 8.42,
+  "share_later_than_range": 0.1219,
+  "share_earlier_than_range": 0.0735,
+  "mean_range_width_min": 10.18
+ },
+ "by_horizon": [
+  {
+   "band": "under 8 min",
+   "shown": 12731,
+   "timed": 12231,
+   "not_timed": 215,
+   "no_show": 285,
+   "no_show_rate": 0.0228,
+   "inside_shown_range_share": 0.7645,
+   "median_error_min": 0.05,
+   "median_abs_error_min": 0.93,
+   "p80_abs_error_min": 2.3,
+   "p90_abs_error_min": 3.88,
+   "share_later_than_range": 0.1299,
+   "share_earlier_than_range": 0.1056,
+   "mean_range_width_min": 4.11
+  },
+  {
+   "band": "8 to 15 min",
+   "shown": 7695,
+   "timed": 7089,
+   "not_timed": 252,
+   "no_show": 354,
+   "no_show_rate": 0.0476,
+   "inside_shown_range_share": 0.8327,
+   "median_error_min": -0.32,
+   "median_abs_error_min": 2.44,
+   "p80_abs_error_min": 4.95,
+   "p90_abs_error_min": 7.32,
+   "share_later_than_range": 0.1354,
+   "share_earlier_than_range": 0.0319,
+   "mean_range_width_min": 10.0
+  },
+  {
+   "band": "15 to 30 min",
+   "shown": 11520,
+   "timed": 10068,
+   "not_timed": 430,
+   "no_show": 1022,
+   "no_show_rate": 0.0922,
+   "inside_shown_range_share": 0.8334,
+   "median_error_min": -1.34,
+   "median_abs_error_min": 4.21,
+   "p80_abs_error_min": 8.16,
+   "p90_abs_error_min": 11.3,
+   "share_later_than_range": 0.1027,
+   "share_earlier_than_range": 0.0639,
+   "mean_range_width_min": 17.0
+  }
+ ],
+ "by_day_type": {
+  "weekday": {
+   "shown": 19760,
+   "timed": 17947,
+   "not_timed": 659,
+   "no_show": 1154,
+   "no_show_rate": 0.0604,
+   "inside_shown_range_share": 0.7861,
+   "median_error_min": 0.25,
+   "median_abs_error_min": 2.01,
+   "p80_abs_error_min": 5.55,
+   "p90_abs_error_min": 9.02,
+   "share_later_than_range": 0.1541,
+   "share_earlier_than_range": 0.0597,
+   "mean_range_width_min": 10.18
+  },
+  "weekend": {
+   "shown": 12186,
+   "timed": 11441,
+   "not_timed": 238,
+   "no_show": 507,
+   "no_show_rate": 0.0424,
+   "inside_shown_range_share": 0.8334,
+   "median_error_min": -0.85,
+   "median_abs_error_min": 1.97,
+   "p80_abs_error_min": 5.24,
+   "p90_abs_error_min": 7.68,
+   "share_later_than_range": 0.0714,
+   "share_earlier_than_range": 0.0952,
+   "mean_range_width_min": 10.16
+  }
+ },
+ "caveats": [
+  "Recorded days only. The run-time factors the engine uses were fitted on the same October days, so this checks the method on recorded positions, not a fully held-out week.",
+  "A shown bus counts as a no-show when it did not reach the stop within an hour. That includes a bus that went silent, left the route or ended its trip, so the rate is an upper bound on buses that skipped the stop.",
+  "Buses that arrived but were never shown with minutes (waiting at the first stop, not moving, off the route line) are not measured. Ring routes are left out.",
+  "A bus whose reports around the crossing are more than four minutes apart cannot be timed and is left out of the error figures."
+ ]
+}

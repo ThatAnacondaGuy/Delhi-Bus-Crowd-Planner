@@ -1,0 +1,141 @@
+{
+  "data_version": "example",
+  "stop": {
+    "stop_id": "2663",
+    "name": "Okhla Tank",
+    "towards": [
+      "Badarpur Border (T)",
+      "Meetha Pur Chowk"
+    ]
+  },
+  "generated_at": "2026-12-09T18:20:07+05:30",
+  "live": {
+    "status": "replay",
+    "feed_age_s": null
+  },
+  "rows": [
+    {
+      "route": "405UP",
+      "route_id": 1900,
+      "towards": "Badarpur Border (T)",
+      "source": "live",
+      "eta": {
+        "lo_min": 3,
+        "hi_min": 6
+      },
+      "time": null,
+      "level": "crowded",
+      "evidence": "firm",
+      "how_sure": "Seen often in tickets on this ride at this hour. Usual crowding, not this bus.",
+      "next_stops": [
+        "Harkesh Nagar",
+        "Apollo Hospital",
+        "Sarita Vihar",
+        "Madanpur Khadar Crossing",
+        "Haldiram",
+        "Ali Village",
+        "Onida Factory",
+        "Power House(Badarpur)",
+        "Badarpur Village",
+        "Badarpur Jaitpur Crossing"
+      ],
+      "how_sure_hi": "इस घंटे इस सफ़र पर टिकटों में अक्सर यही दिखा है। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।",
+      "why": "Nearby: 1 metro station · 2 hospitals",
+      "why_hi": "आसपास: 1 मेट्रो स्टेशन · 2 अस्पताल"
+    },
+    {
+      "route": "451AUP",
+      "route_id": 1964,
+      "towards": "Meetha Pur Chowk",
+      "source": "live",
+      "eta": {
+        "lo_min": 6,
+        "hi_min": 10
+      },
+      "time": null,
+      "level": "standing",
+      "evidence": "rough",
+      "how_sure": "Rough guess: the tickets behind it are few or too mixed to be sure. Usual crowding, not this bus.",
+      "next_stops": [
+        "Harkesh Nagar",
+        "Apollo Hospital",
+        "Sarita Vihar Xing",
+        "Sarita Vihar K Block",
+        "Jasola Vihar",
+        "Shaheen Bagh",
+        "Kalindi Kunj",
+        "Kalindi Kunj Metro Station",
+        "Madanpur Khadar Crossing",
+        "Indian Gas Plant"
+      ],
+      "how_sure_hi": "अंदाज़ा: इसके पीछे के टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।",
+      "why": null,
+      "why_hi": null
+    },
+    {
+      "route": "422UP",
+      "route_id": 493,
+      "towards": "Badarpur Border (T)",
+      "source": "timetable",
+      "eta": null,
+      "time": "18:34",
+      "level": "no_data",
+      "evidence": "none",
+      "how_sure": "No usable ticket record for this ride at this hour.",
+      "next_stops": [
+        "Harkesh Nagar",
+        "Apollo Hospital",
+        "Sarita Vihar",
+        "Madanpur Khadar Crossing",
+        "Haldiram",
+        "Ali Village",
+        "Onida Factory",
+        "Power House(Badarpur)",
+        "Badarpur Village",
+        "Badarpur Jaitpur Crossing"
+      ],
+      "how_sure_hi": "इस घंटे इस सफ़र का टिकटों में कोई भरोसेमंद रिकॉर्ड नहीं है।",
+      "why": null,
+      "why_hi": null
+    },
+    {
+      "route": "418AUP",
+      "route_id": 1912,
+      "towards": "Badarpur Border (T)",
+      "source": "timetable",
+      "eta": null,
+      "time": "18:41",
+      "level": "seats",
+      "evidence": "rough",
+      "how_sure": "Rough guess: no crowd seen in the tickets, but they are few or too mixed to be sure.",
+      "next_stops": [
+        "Harkesh Nagar",
+        "Apollo Hospital",
+        "Sarita Vihar",
+        "Madanpur Khadar Crossing",
+        "Haldiram / Maruti Factory",
+        "Ali Village",
+        "Onida Factory",
+        "Power House(Badarpur)",
+        "Badarpur Village",
+        "Badarpur Jaitpur Crossing"
+      ],
+      "how_sure_hi": "अंदाज़ा: टिकटों में भीड़ नहीं दिखी, पर टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते।",
+      "why": null,
+      "why_hi": null
+    }
+  ],
+  "notes": [
+    "Replay: real buses recorded on 2026-10-22, at the same time of day. They are not running now.",
+    "Example file: the shape is real, the values are made up.",
+    "Live position shows where a bus is, not how full it is. The crowd level is what is usual on this ride at this hour.",
+    "Timetable rows show scheduled times; in October only about 4 in 10 scheduled weekday trips were seen running."
+  ],
+  "notes_hi": [
+    "रीप्ले: 2026-10-22 को रिकॉर्ड हुई असली बसें, दिन के उसी समय की। ये अभी नहीं चल रही हैं।",
+    "उदाहरण फ़ाइल: ढाँचा असली है, मान बनावटी हैं।",
+    "लाइव लोकेशन बताती है कि बस कहाँ है, यह नहीं कि कितनी भरी है। भीड़ का स्तर इस सफ़र का, इस घंटे का आम स्तर है।",
+    "समय-सारणी वाली पंक्तियाँ निर्धारित समय हैं; अक्टूबर में हफ़्ते के दिनों की निर्धारित फेरियों में से 10 में लगभग 4 ही चलती दिखीं।"
+  ],
+  "replay_date": "2026-10-22"
+}

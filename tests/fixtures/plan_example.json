@@ -72,7 +72,11 @@
          28.61349,
          77.2
         ]
-       ]
+       ],
+       "from_name": "Alpha Terminal",
+       "to_name": "Stop 2",
+       "why": "Nearby: 1 hospital",
+       "why_hi": "आसपास: 1 अस्पताल"
       },
       {
        "from_stop_id": "2",
@@ -97,7 +101,11 @@
          28.62698,
          77.2
         ]
-       ]
+       ],
+       "from_name": "Stop 2",
+       "to_name": "Stop 3",
+       "why": null,
+       "why_hi": null
       },
       {
        "from_stop_id": "3",
@@ -122,7 +130,11 @@
          28.64047,
          77.2
         ]
-       ]
+       ],
+       "from_name": "Stop 3",
+       "to_name": "Stop 4",
+       "why": null,
+       "why_hi": null
       },
       {
        "from_stop_id": "4",
@@ -147,12 +159,18 @@
          28.65396,
          77.2
         ]
-       ]
+       ],
+       "from_name": "Stop 4",
+       "to_name": "Echo Depot",
+       "why": null,
+       "why_hi": null
       }
      ]
     }
    ]
   }
  ],
- "notes": []
+ "notes": [],
+ "profile": null,
+ "notes_hi": []
 }

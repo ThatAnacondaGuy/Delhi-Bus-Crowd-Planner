@@ -35,9 +35,11 @@ def test_timezone_pinned(monkeypatch):
 
 
 def test_copy_exact():
-    assert LEVEL_COPY["seats"] == ("Usually seats", "आमतौर पर सीट मिल जाती है")
+    assert LEVEL_COPY["seats"] == ("No crowd seen", "भीड़ नहीं दिखी")      # never promises a seat
+    assert EVIDENCE_COPY["many_tickets"] == ("Seen often in tickets", "टिकटों में अक्सर दिखा")
+    assert (config.T_SHOW, config.T_FIRM) == (1, 6)
     assert LEVEL_COPY["no_data"] == ("No data", "जानकारी नहीं")
-    assert EVIDENCE_COPY["rough"] == ("Rough guess", "अंदाज़ा (कम टिकट)")
+    assert EVIDENCE_COPY["rough"] == ("Rough guess", "अंदाज़ा")
     assert config.FULL_COPY == ("Full buses may not stop", "भरी बस शायद न रुके")
 
 

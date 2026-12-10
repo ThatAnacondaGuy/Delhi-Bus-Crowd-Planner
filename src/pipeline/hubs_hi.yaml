@@ -1,0 +1,129 @@
+# Major bus hubs with Devanagari names, so that Hindi search works in the place search and the stop search.
+#
+# NEEDS NATIVE REVIEW: these spellings were written by the build team, not checked by a Hindi-speaking proof-reader.
+# Spellings people mix up (nukta, chandrabindu, short and long vowels) are folded together when matching
+# (see `_norm` in src/routing/planner.py), so one common spelling per name is enough; extra spellings below are
+# the common alternative names (for example "सीपी" for Connaught Place), not typing variants.
+#
+# Key   : the hub's English name. For the first 16 it is the key used in hubs.yaml (the planner already knows them).
+# match : (optional) the exact name of the GTFS place to attach to, when the key alone is not a place name.
+# hi    : Devanagari names; the first one is the name shown in Hindi mode.
+# Nothing here changes any model output: this file is read only by the place search and the stop search.
+Connaught Place:
+  hi: [कनॉट प्लेस, सीपी, राजीव चौक]
+ISBT Anand Vihar:
+  hi: [आनंद विहार, आनंद विहार आईएसबीटी, आनंद विहार बस अड्डा]
+Kashmere Gate:
+  hi: [कश्मीरी गेट, कश्मीरी गेट आईएसबीटी]
+Sarai Kale Khan:
+  hi: [सराय काले खां, सराय काले खान]
+AIIMS:
+  hi: [एम्स]
+ITO:
+  hi: [आईटीओ]
+Mandi House:
+  hi: [मंडी हाउस]
+Nehru Place:
+  hi: [नेहरू प्लेस]
+Dhaula Kuan:
+  hi: [धौला कुआँ]
+Laxmi Nagar:
+  hi: [लक्ष्मी नगर]
+Chirag Delhi:
+  hi: [चिराग दिल्ली]
+Ambedkar Nagar:
+  hi: [अंबेडकर नगर]
+Mori Gate:
+  hi: [मोरी गेट]
+Badarpur Border:
+  hi: [बदरपुर बॉर्डर, बदरपुर]
+Saket:
+  hi: [साकेत]
+Karkardooma:
+  hi: [कड़कड़डूमा]
+Red Fort:
+  hi: [लाल किला]
+Old Delhi Railway Station:
+  hi: [पुरानी दिल्ली रेलवे स्टेशन, पुरानी दिल्ली स्टेशन]
+New Delhi Railway Station:
+  match: [New Delhi Railway Station Gate 2]
+  hi: [नई दिल्ली रेलवे स्टेशन, नई दिल्ली स्टेशन]
+Jama Masjid:
+  hi: [जामा मस्जिद]
+Lajpat Nagar:
+  hi: [लाजपत नगर]
+Hauz Khas:
+  hi: [हौज़ खास]
+Rajouri Garden:
+  hi: [राजौरी गार्डन]
+Uttam Nagar:
+  match: [Uttam Nagar Terminal]
+  hi: [उत्तम नगर]
+Nangloi:
+  hi: [नांगलोई]
+Azadpur:
+  match: [Azadpur Terminal]
+  hi: [आज़ादपुर]
+Punjabi Bagh:
+  match: [Punjabi Bagh Terminal]
+  hi: [पंजाबी बाग]
+Karol Bagh:
+  match: [Karol Bagh Terminal]
+  hi: [करोल बाग]
+Najafgarh:
+  match: [Najafgarh Terminal]
+  hi: [नजफ़गढ़]
+Tilak Nagar:
+  match: [Tilak Nagar Terminal]
+  hi: [तिलक नगर]
+Shahdara:
+  match: [Shahdara Terminal]
+  hi: [शाहदरा]
+Nizamuddin:
+  match: [Nizamuddin Railway Station]
+  hi: [निज़ामुद्दीन]
+Green Park:
+  hi: [ग्रीन पार्क]
+Sarojini Nagar:
+  match: [Sarojini Nagar Depot]
+  hi: [सरोजिनी नगर]
+Seelampur:
+  match: [Seelampur Metro Station]
+  hi: [सीलमपुर]
+Jhandewalan:
+  hi: [झंडेवालान]
+Moti Nagar:
+  hi: [मोती नगर]
+Peeragarhi:
+  hi: [पीरागढ़ी]
+Mehrauli:
+  match: [Mehrauli Terminal]
+  hi: [महरौली]
+Kalindi Kunj:
+  hi: [कालिंदी कुंज]
+Gole Market:
+  hi: [गोल मार्केट]
+South Extension:
+  hi: [साउथ एक्सटेंशन, साउथ एक्स]
+Defence Colony:
+  hi: [डिफेंस कॉलोनी]
+Delhi Gate:
+  hi: [दिल्ली गेट]
+Shivaji Stadium Terminal:
+  hi: [शिवाजी स्टेडियम]
+Tis Hazari:
+  match: [Tis Hazari Court]
+  hi: [तीस हज़ारी]
+Wazirpur:
+  match: [Wazirpur Depot]
+  hi: [वज़ीरपुर]
+Bawana:
+  hi: [बवाना]
+Narela:
+  match: [NARELA TERMINAL]
+  hi: [नरेला]
+Ajmeri Gate:
+  hi: [अजमेरी गेट]
+Kalkaji:
+  match: [Kalkaji Mandir]
+  hi: [कालकाजी]

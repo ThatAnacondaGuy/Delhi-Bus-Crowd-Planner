@@ -3,8 +3,8 @@
 
 body.op { font-size: 15px; }
 
-.op .top { max-width: 1400px; margin: 0 auto; }
-.op-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: var(--accent); font-weight: 600; }
+.op .top-in { max-width: 1400px; }
+.op-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .op-main { max-width: 1400px; margin: 0 auto; padding: 0 var(--gutter) 24px; }
 
@@ -13,7 +13,7 @@ body.op { font-size: 15px; }
 .op-muted { color: var(--muted); font-size: 14px; }
 
 .op-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.op-tile { padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 12px; }
+.op-tile { padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 16px; box-shadow: var(--shadow); }
 .op-tile p { margin: 0; }
 .op-tile-num { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
 .op-tile-label { margin-top: 2px; font-weight: 700; }
@@ -21,7 +21,7 @@ body.op { font-size: 15px; }
 
 .op-grid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 
-.op-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; min-width: 0; }
+.op-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px 14px; min-width: 0; }
 .op-card + .op-card { margin-top: 0; }
 .op-strip { margin-top: 16px; }
 
@@ -40,7 +40,7 @@ body.op { font-size: 15px; }
 
 .op-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .op-table th, .op-table td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.op-table thead th { position: sticky; top: 0; background: #eef1f4; z-index: 1; font-size: 13px; line-height: 1.25; }
+.op-table thead th { position: sticky; top: 0; background: #f6ecd6; z-index: 1; font-size: 13px; line-height: 1.25; }
 .op-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .op-table .op-rank { color: var(--muted); }
 .op-table .op-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -73,7 +73,7 @@ body.op { font-size: 15px; }
 .op-strip-scroll { max-height: 440px; }
 .op-heat { border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .op-heat th, .op-heat td { padding: 0; }
-.op-heat thead th { position: sticky; top: 0; z-index: 2; background: #eef1f4; height: 22px; min-width: 18px; text-align: center; font-weight: 600; font-size: 11px; color: var(--muted); }
+.op-heat thead th { position: sticky; top: 0; z-index: 2; background: #f6ecd6; height: 22px; min-width: 18px; text-align: center; font-weight: 600; font-size: 11px; color: var(--muted); }
 .op-heat .op-corner { left: 0; z-index: 3; text-align: left; padding: 0 8px; min-width: 230px; max-width: 230px; }
 .op-heat .op-rowhead {
   position: sticky; left: 0; z-index: 1; background: #fff; min-width: 230px; max-width: 230px; padding: 0 8px; text-align: left;
@@ -88,7 +88,7 @@ body.op { font-size: 15px; }
 .op-cell.is-active { outline: 3px solid var(--accent); outline-offset: -2px; position: relative; z-index: 1; }
 .op-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
 
-.op-detail { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fafaf7; min-height: 48px; color: var(--muted); }
+.op-detail { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fffaf0; min-height: 48px; color: var(--muted); }
 .op-detail p { margin: 4px 0 0; color: var(--ink); font-size: 14px; }
 .op-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink); }
 
@@ -108,3 +108,29 @@ body.op { font-size: 15px; }
   .op-map { height: 300px; }
   .op-heat .op-corner, .op-heat .op-rowhead { min-width: 140px; max-width: 140px; }
 }
+
+
+/* ---------- population map ---------- */
+.op-pop { margin-top: 16px; }
+.pop-legend { margin-bottom: 8px; }
+.pop-key { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.pop-sw { display: inline-block; width: 18px; height: 18px; border: 1px solid #8a7a66; border-radius: 4px; flex: none; }
+.pop-sw--none { background: repeating-linear-gradient(135deg, #b9bec4 0 4px, #e4e7ea 4px 8px); }
+.pop-map { height: 420px; }
+.pop-credit { margin-bottom: 0; }
+@media (max-width: 700px) { .pop-map { height: 320px; } }
+
+.legend.pop-legend > .pop-key::before { content: none; }
+
+/* ---------- surprising findings: the verdict is a word, never a crowding colour ---------- */
+.op-surprise { margin-top: 16px; }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sp-item { border: 2px solid #8a7a66; border-radius: 12px; padding: 12px 14px; background: var(--surface, #fff); }
+.sp-item--clear { border-style: solid; border-color: var(--maroon, #8C1515); }
+.sp-item--weak { border-style: dashed; }
+.sp-item--no-effect { border-style: dotted; }
+.sp-word { display: inline-block; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; padding: 2px 10px; border: 2px solid currentColor; border-radius: 16px; margin-bottom: 6px; }
+.sp-title { margin: 0 0 4px; font-size: 18px; }
+.sp-text { margin: 0 0 6px; }
+.sp-fine { margin: 0; font-size: 14px; }
+.sp-credit { margin-bottom: 0; }

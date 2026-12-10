@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.pipeline.config import WINDOWS
 from src.pipeline.db import connect
 from src.pipeline.paths import Paths
+from src.routing.evidence_mask import mask_frame
 from src.routing.planner import PlaceNotFound, Planner
 
 FRONTEND = Paths.default().repo / "frontend"
@@ -40,6 +41,7 @@ class PlanQuery(BaseModel):
     to: str = Field(min_length=1, max_length=120)
     depart: str = Field(pattern=HHMM)
     day: Day
+    profile: Literal["seat", "night", "elderly", "ac"] | None = None      # comfort option; none = the usual three
 
 
 class SearchQuery(BaseModel):
@@ -204,7 +206,7 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     @app.get("/v1/plan")
     def plan(request: Request, q: Annotated[PlanQuery, Query()]):
         try:
-            return S(request).planner.plan(q.from_, q.to, q.depart, q.day)
+            return S(request).planner.plan(q.from_, q.to, q.depart, q.day, q.profile)
         except ValueError as e:
             raise HTTPException(422, str(e))
 
@@ -224,6 +226,8 @@ def create_app(paths: Paths | None = None) -> FastAPI:
             sql += " AND window_start_min = ?"
             args.append(w)
         df = s.query(sql + " ORDER BY window_start_min, seq", args)
+        if not df.empty:
+            df = mask_frame(df)          # no level where no bus ran or no ticket was seen; firm needs T_FIRM tickets
         if df.empty:
             at = f" at {_hhmm(w)}" if w is not None else ""
             raise HTTPException(404, f"No crowding data for route {q.route_id} on a {q.day}{at}")
@@ -240,6 +244,8 @@ def create_app(paths: Paths | None = None) -> FastAPI:
         df = s.query(f"""SELECT * FROM read_parquet('{s.file("stretch_crowding.parquet")}')
                          WHERE from_stop_id = ? AND to_stop_id = ? AND day_type = ?
                          ORDER BY window_start_min, route_id""", [q.from_, q.to, q.day])
+        if not df.empty:
+            df = mask_frame(df)
         if df.empty:
             raise HTTPException(404, f"No crowding data between stops {q.from_} and {q.to} on a {q.day}")
         windows = [{"start": _hhmm(w), "routes": [dict(route_id=int(r.route_id), route=r.short_name, **_stretch(r))
@@ -298,8 +304,20 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     def operator_page():
         return _page("operator.html", "Operator view")
 
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():    # offline shell (track F): must live at the root so its scope covers the whole app
+        f = FRONTEND / "sw.js"
+        if not f.is_file():
+            raise HTTPException(404, "no service worker in this build")
+        return Response(f.read_bytes(), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+    from src.api.findings_api import router as _findings; app.include_router(_findings)    # /v1/findings (track O)
+
     if FRONTEND.is_dir():
         app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
+    from src.api.stops import install; install(app)    # At my stop (track L)
+    from src.api.reports import install as _reports; _reports(app)    # POST /v1/reports (track B)
     return app
 
 

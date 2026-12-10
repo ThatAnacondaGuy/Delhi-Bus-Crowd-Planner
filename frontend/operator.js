@@ -17,12 +17,12 @@
   const DAY_WORD = { weekday: "weekday", weekend: "weekend" };
 
   const LEVEL = {
-    seats: { word: "Seats", glyph: "○", color: "#0f766e" },
+    seats: { word: "No crowd seen", glyph: "○", color: "#0f766e" },
     standing: { word: "Standing", glyph: "◐", color: "#b45309" },
     crowded: { word: "Crowded", glyph: "●", color: "#8f1d1d" },
     no_data: { word: "No data", glyph: "·", color: "#5f6670" },
   };
-  const EVIDENCE = { many_tickets: "based on many tickets", rough: "rough guess (few tickets)", none: "no data" };
+  const EVIDENCE = { many_tickets: "seen often in tickets", rough: "rough guess", none: "no record" };
   const FLAG_WORDS = {
     scaled_to_capacity: "scaled to bus capacity (high app use)",
     low_app_use: "low app use",
@@ -89,6 +89,8 @@
 
   async function getJSON(url) {
     const res = await CD.fetch(url);
+    // a tab can show several answers at once: any one taken from the service worker's saved copy switches the banner on
+    if (window.CrowdUI && window.CrowdUI.savedAt(res) !== null) window.CrowdUI.setOffline(true);
     if (!res.ok) {
       let msg = `${res.status}`;
       try { const b = await res.json(); if (b && typeof b.detail === "string") msg = b.detail; } catch (e) { /* keep status */ }
@@ -244,9 +246,24 @@
     return BASIS[basis].bins[BASIS[basis].bins.length - 1];
   }
 
+  // The map shows the busiest stretches only, so on the fixed scale nearly all of them are "crowded" and the colours say
+  // nothing. Colour by thirds of the stretches drawn instead, and say so in the legend.
+  const REL_BINS = [
+    { lv: "seats", label: "Lowest third of these stretches", weight: 2.5 },
+    { lv: "standing", label: "Middle third", weight: 2.5 },
+    { lv: "crowded", label: "Highest third of these stretches", weight: 3 },
+  ];
+  let relCuts = null;                  // [q1, q2] of the values drawn, set by drawCorridors
+
+  function relBin(v) {
+    if (v == null || Number.isNaN(v)) return null;
+    if (!relCuts) return binFor(state.basis, v);
+    return v <= relCuts[0] ? REL_BINS[0] : v <= relCuts[1] ? REL_BINS[1] : REL_BINS[2];
+  }
+
   function renderMapLegend() {
     const b = BASIS[state.basis];
-    legendInto($("map-legend"), b.bins.concat([{ lv: "no_data", label: "No data" }]));
+    legendInto($("map-legend"), (relCuts ? REL_BINS : b.bins).concat([{ lv: "no_data", label: "No data" }]));
   }
 
   // readable time labels under the slider: every six hours, placed where the thumb would sit
@@ -311,11 +328,14 @@
     const canvas = L.canvas({ padding: 0.4 });
     const key = state.basis;
     const group = [];
+    const vals = feats.map((f) => f.properties[key]).filter((v) => v != null && !Number.isNaN(v)).sort((x, y) => x - y);
+    relCuts = vals.length >= 9 ? [vals[Math.floor(vals.length / 3)], vals[Math.floor((2 * vals.length) / 3)]] : null;
+    renderMapLegend();
     // draw the quiet stretches first so the crowded ones sit on top
     const order = feats.slice().sort((a, b) => (a.properties[key] || 0) - (b.properties[key] || 0));
     for (const f of order) {
       const v = f.properties[key];
-      const bin = binFor(key, v);
+      const bin = relBin(v);
       const lv = bin ? bin.lv : "no_data";
       const layer = L.geoJSON(f, {
         renderer: canvas,
@@ -326,8 +346,12 @@
       group.push(layer);
     }
     if (!state.fitted && group.length) {
-      const bounds = L.featureGroup(group).getBounds();
-      if (bounds.isValid()) { state.map.fitBounds(bounds, { padding: [20, 20] }); state.fitted = true; }
+      // fit to the stretches inside Delhi's box: a few far-off points would otherwise zoom the map out to the region
+      const delhi = L.latLngBounds([28.40, 76.83], [28.90, 77.35]);
+      const inside = group.filter((g) => delhi.intersects(g.getBounds()));
+      const bounds = inside.length ? L.featureGroup(inside).getBounds() : delhi;
+      state.map.fitBounds(delhi.contains(bounds) ? bounds : delhi, { padding: [20, 20] });
+      state.fitted = true;
     }
     return { drawn: feats.length, total: (fc.features || []).length };
   }
@@ -345,7 +369,7 @@
       await ensureMap();
       if (id !== state.seq.map) return;
       const r = drawCorridors(L, fc);
-      $("map-sub").textContent = `${NUM.format(r.drawn)} corridor stretches at ${start} on a ${DAY_WORD[state.day]}, the ones with the most crowded rider-minutes first. Thicker lines are more crowded.${CD.static ? " The demo includes only the busiest stretches." : ""}`;
+      $("map-sub").textContent = `${NUM.format(r.drawn)} corridor stretches at ${start} on a ${DAY_WORD[state.day]}, the ones with the most crowded rider-minutes first. Colours compare these stretches with each other, in thirds; thicker lines are more crowded.${CD.static ? " The demo includes only the busiest stretches." : ""}`;
     } catch (e) {
       if (id !== state.seq.map) return;
       $("map-sub").textContent = `The corridor map could not load: ${e.message}.`;
@@ -539,6 +563,139 @@
     loadMap();
   }
 
+  // ---------------------------------------------------------------- population map: residents per bus that ran (WorldPop 1 km cells)
+
+  const POP_COLORS = ["#fbe7b0", "#f4b400", "#c8621a", "#8C1515"];     // cream to maroon, quantiles; not the crowding colours
+  const POP_NONE = "#5f6670";
+  const POP_WORDS = ["Fewest residents per bus", "Fewer residents per bus", "More residents per bus", "Most residents per bus"];
+  const pop = { fc: null, map: null, cuts: [] };
+
+  const popNum = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+  // the column is residents_per_ran_trip in the CSV; "residents_per_bus" is accepted as the same thing
+  // only cells the server calls "ranked" are coloured; the others (no bus, too few residents) stay grey with their reason
+  const popRpb = (p) => {
+    if (p.status !== undefined && p.status !== "ranked") return null;
+    return popNum(p.residents_per_ran_trip !== undefined ? p.residents_per_ran_trip : p.residents_per_bus);
+  };
+  const popFmt = (v) => (v < 10 ? (Math.round(v * 10) / 10).toString() : NUM.format(v));
+
+  function popLegend(cuts, rankedN, noneN) {
+    const box = $("pop-legend");
+    const labels = [];
+    if (cuts.length === 3) {
+      labels.push(`${POP_WORDS[0]}: under ${popFmt(cuts[0])}`, `${POP_WORDS[1]}: ${popFmt(cuts[0])} to ${popFmt(cuts[1])}`,
+        `${POP_WORDS[2]}: ${popFmt(cuts[1])} to ${popFmt(cuts[2])}`, `${POP_WORDS[3]}: over ${popFmt(cuts[2])}`);
+    } else {
+      labels.push(...POP_WORDS.slice(0, Math.max(1, cuts.length + 1)));      // too few distinct values for four classes
+    }
+    const items = labels.map((t, i) => h("span", "pop-key", h("i", "pop-sw"), t));
+    items.forEach((el, i) => { el.firstChild.style.background = POP_COLORS[Math.min(i, POP_COLORS.length - 1)]; });
+    const none = h("span", "pop-key", h("i", "pop-sw pop-sw--none"), "Grey: not ranked (no bus ran, no timetabled bus, or too few residents)");
+    box.replaceChildren(...items, none);
+    $("pop-note").textContent = `${NUM.format(rankedN)} cells are coloured and ${NUM.format(noneN)} are grey. Residents are counted by the 1 km cell they live in. Bus services only; Metro is not counted. Rank 1 is the most residents per bus that ran.`;
+  }
+
+  function popTip(p, rpb) {
+    const near = p.near || p.nearest_stop;
+    const bits = [];
+    if (near) bits.push(`Near ${near}`);
+    if (popNum(p.residents) !== null) bits.push(`about ${NUM.format(p.residents)} residents`);
+    if (rpb !== null) bits.push(`${NUM.format(rpb)} residents per bus that ran${p.rank ? ` (rank ${NUM.format(p.rank)})` : ""}`);
+    else bits.push(`not ranked${p.status_text ? ": " + p.status_text : ""}`);
+    const ran = popNum(p.ran_trips);
+    if (ran !== null) bits.push(`buses that ran, in our model: ${ran < 10 ? Math.round(ran * 10) / 10 : NUM.format(ran)}`);
+    return bits.join(" · ");
+  }
+
+  async function drawPop() {
+    if (pop.map || !pop.fc) return;
+    const L = await loadLeaflet();
+    if (pop.map) return;
+    const map = L.map($("pop-map"), { preferCanvas: true }).setView([28.6139, 77.209], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors; population: WorldPop (CC BY 4.0)',
+    }).addTo(map);
+    pop.map = map;
+    const color = (f) => {
+      const b = window.CrowdUI ? window.CrowdUI.binOf(popRpb(f.properties || {}), pop.cuts) : null;
+      return b === null ? POP_NONE : POP_COLORS[Math.min(b, POP_COLORS.length - 1)];
+    };
+    const style = (f) => {
+      const c = color(f);
+      return { color: "#ffffff", weight: 0.5, fillColor: c, fillOpacity: c === POP_NONE ? 0.35 : 0.72, dashArray: c === POP_NONE ? "3 4" : null };
+    };
+    const layer = L.geoJSON(pop.fc, {
+      style,
+      pointToLayer: (f, ll) => L.circleMarker(ll, Object.assign({ radius: 7 }, style(f))),
+      onEachFeature: (f, lyr) => lyr.bindTooltip(h("span", "", popTip(f.properties || {}, popRpb(f.properties || {})))),
+    }).addTo(map);
+    try { const b = layer.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [10, 10] }); } catch (e) { /* keep the Delhi view */ }
+    setTimeout(() => map.invalidateSize(), 50);
+  }
+
+  async function loadPop() {
+    const UI = window.CrowdUI;
+    if (CD.static || !UI) return;                                // the demo has no findings endpoint
+    let fc;
+    try { fc = await getJSON("/v1/findings/cells"); } catch (e) { return; }   // not in this build: the card stays hidden
+    const feats = (fc && Array.isArray(fc.features)) ? fc.features : [];
+    if (!feats.length) return;
+    const vals = feats.map((f) => popRpb(f.properties || {})).filter((v) => v !== null);
+    if (!vals.length) return;
+    pop.fc = fc;
+    pop.cuts = UI.quantileBreaks(vals, 4);
+    popLegend(pop.cuts, vals.length, feats.length - vals.length);
+    $("pop-card").hidden = false;
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); drawPop().catch(() => popFail()); }
+      }, { rootMargin: "300px" });
+      io.observe($("pop-map"));
+    } else drawPop().catch(() => popFail());
+  }
+  function popFail() { $("pop-map").replaceChildren(h("p", "op-sub", "The map could not be loaded. The corridor map above and the tables still work.")); }
+
+  // ---------------------------------------------------------------- surprising findings (from /v1/findings, `surprises`)
+
+  const SP_WORD = { clear: "Clear difference", weak: "Weak hint", "no effect": "No effect found" };
+  const SP_HELP = {
+    clear: "a large, reliable difference",
+    weak: "a hint, not a claim",
+    "no effect": "no difference we can detect with this sample (not proof there is none)",
+  };
+
+  function spItem(r) {
+    const li = h("li", `sp-item sp-item--${String(r.result || "").replace(/\s+/g, "-")}`);
+    li.append(h("span", "sp-word", SP_WORD[r.result] || String(r.result)));
+    li.append(h("h3", "sp-title", String(r.title || "")));
+    li.append(h("p", "sp-text", String(r.text || "")));
+    const bits = [];
+    if (r.method) bits.push(String(r.method));
+    if (r.caveat) bits.push(String(r.caveat));
+    if (bits.length) li.append(h("p", "op-sub sp-fine", bits.join(" ")));
+    return li;
+  }
+
+  async function loadSurprises() {
+    if (CD.static) return;                                       // the demo has no findings endpoint
+    let doc;
+    try { doc = await getJSON("/v1/findings"); } catch (e) { return; }   // not in this build: the card stays hidden
+    const sp = doc && doc.surprises;
+    const results = sp && Array.isArray(sp.results) ? sp.results : [];
+    if (!results.length) return;
+    const c = sp.counts || {};
+    $("sp-sub").textContent = `${sp.rules || ""} ${c.clear || 0} clear, ${c.weak || 0} weak, ${c["no effect"] || 0} with no effect found.`;
+    $("sp-list").replaceChildren(...results.map(spItem));
+    const credit = Array.isArray(sp.credit) ? sp.credit.join(" ") : "";
+    const ctx = doc.context;
+    const near = ctx && ctx.stretches_checked
+      ? ` Nearby places: ${NUM.format(ctx.stretches_with_any)} of ${NUM.format(ctx.stretches_checked)} stretches have something listed within ${ctx.radius_m} m. This is shown as "Nearby" on each stretch, never as a reason.`
+      : "";
+    $("sp-credit").textContent = `${credit}${near}`.trim();
+    $("sp-card").hidden = false;
+  }
+
   async function loadHealth() {
     try {
       const body = await getJSON("/v1/health");
@@ -558,7 +715,7 @@
     heatEl.addEventListener("keydown", onHeatKey);
     heatEl.addEventListener("focusin", (ev) => { const td = ev.target.closest && ev.target.closest("td.op-cell"); if (td && td !== heat.active) setActiveCell(td, false); });
     legendInto($("strip-legend"), [
-      { lv: "seats", label: `${LEVEL.seats.glyph} Seats: seats are usually free` },
+      { lv: "seats", label: `${LEVEL.seats.glyph} No crowd seen: few people on board in the tickets` },
       { lv: "standing", label: `${LEVEL.standing.glyph} Standing: some standing` },
       { lv: "crowded", label: `${LEVEL.crowded.glyph} Crowded: more people than the bus is rated for` },
       { lv: "no_data", label: `${LEVEL.no_data.glyph} No data` },
@@ -569,6 +726,8 @@
     loadHealth();
     loadTrips();
     loadMap();
+    loadPop();
+    loadSurprises();
   }
 
   init();

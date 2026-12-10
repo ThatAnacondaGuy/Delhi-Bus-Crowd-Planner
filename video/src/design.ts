@@ -59,7 +59,7 @@ export const SPACE = { xs: 8, sm: 16, md: 24, lg: 40, xl: 64 } as const;
 
 export type Level = "seats" | "standing" | "crowded" | "no_data";
 export const LEVELS: Record<Level, { en: string; hi: string; dots: string; color: string; bg: string; glow: string }> = {
-  seats: { en: "Usually seats", hi: "आमतौर पर सीट मिल जाती है", dots: "●○○", color: C.teal, bg: C.tealBg, glow: C.tealGlow },
+  seats: { en: "No crowd seen", hi: "भीड़ नहीं दिखी", dots: "●○○", color: C.teal, bg: C.tealBg, glow: C.tealGlow },
   standing: { en: "Usually standing", hi: "आमतौर पर खड़े होकर जाना पड़ता है", dots: "●●○", color: C.amber, bg: C.amberBg, glow: C.amberGlow },
   crowded: { en: "Usually crowded", hi: "आमतौर पर भारी भीड़", dots: "●●●", color: C.red, bg: C.redBg, glow: C.redGlow },
   no_data: { en: "No data", hi: "जानकारी नहीं", dots: "○○○", color: C.grey, bg: C.greyBg, glow: "#cbd5e1" },

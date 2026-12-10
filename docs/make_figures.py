@@ -111,6 +111,35 @@ def read_parquet(path: Path, sql: str):
 # ----------------------------------------------------------------------------- figures
 
 
+def _masked_weekday_km(data: Path) -> dict[int, dict[str, float]] | None:
+    """Weekday bus-km by hour and level with the evidence mask applied (buses = 0 or fewer than T_SHOW tickets is
+    No data), as the app shows it. None when the stretch table or the segment lengths are not there (toy data)."""
+    sc, sh = data / "stretch_crowding.parquet", data / "planner" / "segment_shapes.parquet"
+    if not (sc.exists() and sh.exists()):
+        return None
+    sys.path.insert(0, str(REPO))
+    from src.pipeline.config import T_SHOW
+    import duckdb
+
+    q = lambda p: "'" + str(p).replace("'", "''") + "'"
+    con = duckdb.connect()
+    try:
+        rows = con.execute(f"""
+            SELECT c.window_start_min // 60 AS hour,
+                   CASE WHEN c.buses IS NULL OR c.buses <= 0 OR c.tickets IS NULL OR c.tickets < {int(T_SHOW)}
+                        THEN 'no_data' ELSE c.level END AS lv,
+                   sum(c.buses * coalesce(s.length_m, 0) / 1000.0) AS km
+            FROM read_parquet({q(sc)}) c
+            LEFT JOIN read_parquet({q(sh)}) s ON s.route_id = c.route_id AND s.seq = c.seq + 1
+            WHERE c.day_type = 'weekday' GROUP BY ALL""").fetchall()
+    finally:
+        con.close()
+    out: dict[int, dict[str, float]] = {}
+    for h, lv, km in rows:
+        out.setdefault(int(h), {})[lv] = out.get(int(h), {}).get(lv, 0.0) + float(km)
+    return out or None
+
+
 def fig_levels_by_hour(data: Path, report: dict) -> str:
     p = data / "coverage.csv"
     if not p.exists():
@@ -122,6 +151,9 @@ def fig_levels_by_hour(data: Path, report: dict) -> str:
                 continue
             km.setdefault(int(r["hour"]), {}).setdefault(r["level"], 0.0)
             km[int(r["hour"])][r["level"]] += float(r["bus_km"])
+    masked = _masked_weekday_km(data)
+    if masked:                                    # the app's evidence mask: no ticket seen = No data
+        km = masked
     hours = [h for h in range(5, 24) if h in km and sum(km[h].values()) > 0]
     if not hours:
         raise MissingData("coverage.csv has no weekday rows")
@@ -129,7 +161,9 @@ def fig_levels_by_hour(data: Path, report: dict) -> str:
     peak = max(hours, key=lambda h: share[h]["crowded"])
     f = Fig(f"Crowded stretches peak at {peak:02d}:00, when {share[peak]['crowded']:.0%} of bus-km is crowded",
             "Weekday share of scheduled bus-km by crowding level, by hour of day (both operators)", 470,
-            "Source: data/processed/coverage.csv, October 2026 weekdays. Crowded cells are a conservative lower estimate where scale-up is capped.")
+            "Source: data/processed/stretch_crowding.parquet with the evidence mask (no bus that ran or no ticket seen is No data), October 2026 weekdays. "
+            "Crowded cells are a conservative lower estimate where scale-up is capped." if masked else
+            "Source: data/processed/coverage.csv, October 2026 weekdays, before the evidence mask. Crowded cells are a conservative lower estimate where scale-up is capped.")
     x0, x1, yb, yt = 64, 736, f.top + 270, f.top + 28
     y = lin(0, 1, yb, yt)
     grid_y(f, y, x0, x1, [0, .25, .5, .75, 1], lambda v: f"{v:.0%}")
@@ -153,7 +187,7 @@ def fig_levels_by_hour(data: Path, report: dict) -> str:
     ly = yb + 58
     lx = x0
     for lv, col in order:
-        label = {"seats": "Usually seats", "standing": "Usually standing", "crowded": "Usually crowded", "no_data": "No data"}[lv]
+        label = {"seats": "No crowd seen", "standing": "Usually standing", "crowded": "Usually crowded", "no_data": "No data"}[lv]
         f.add(f'<rect x="{lx}" y="{ly - 10}" width="12" height="12" rx="2" fill="{col}"{" opacity=\".55\"" if lv == "no_data" else ""}/>')
         f.text(lx + 18, ly + 1, label, "lb")
         lx += 150

@@ -64,7 +64,7 @@ def test_default_menu_is_hubs_plus_demo_journeys():
     assert set(hubs) <= set(names) and set(build_static.DEMO_PLACES) <= set(names)
     assert len(names) == len(set(names)) and 24 <= len(names) <= 32
     js = (REPO / "frontend" / "app.js").read_text(encoding="utf-8")
-    for p in ("ISBT Anand Vihar", "Connaught Place", "Ambedkar Nagar", "ITO", "Mandi House", "Laxmi Nagar", "AIIMS"):
+    for p in ("ISBT Anand Vihar", "Connaught Place", "Ambedkar Nagar", "ITO", "Chirag Delhi", "Shivaji Stadium Terminal", "AIIMS"):
         assert f'"{p}"' in js and p in names
 
 

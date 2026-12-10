@@ -17,12 +17,18 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from src.pipeline.config import BUS_SPECS, MIN_DAILY_TRIPS, PLACE_RADIUS_M, WINDOWS
+from src.pipeline.context import StretchContext
+from src.routing.evidence_mask import is_firm_ok, is_masked
+from src.routing.hindi import note_hi
 from src.pipeline.loads import _level_v, evidence as _evidence, level as _level
 from src.pipeline.network import Clock
 
 # ---------------------------------------------------------------- constants
+
+HUBS_HI_FILE = Path(__file__).resolve().parents[1] / "pipeline" / "hubs_hi.yaml"      # hub -> Devanagari names
 
 WALK_MPS = 1.2                  # walking speed
 ACCESS_M = 400.0                # walk from the typed place to the first stop, and from the last stop to the place
@@ -46,6 +52,14 @@ NSLOT = 1440 // GRID
 HOURS = 30                      # passings can run past midnight
 DAYS = ("weekday", "weekend")
 INF = float("inf")
+PROFILES = ("seat", "night", "elderly", "ac")       # comfort options: ?profile= (none = the usual three options)
+PROFILE_ROLE = {"seat": "less_crowded", "night": "less_crowded", "elderly": "comfort", "ac": "comfort"}
+SEAT_CROWDED_WEIGHT = 1.5       # seat: a crowded minute counts this much against one standing minute
+PROFILE_MIN_GAIN = 2.0          # an alternative must beat the fastest by this many cost-minutes to be offered
+AC_MIN_GAIN = 0.2               # ... or by this much AC share (0-1) for the AC profile
+NIGHT_STOP_COST = 10.0          # night: cost-minutes for a boarding stop where no bus ran; /(1 + buses that ran)
+ELDERLY_CHANGE_MIN = 8.0        # elderly: one bus change counts like this many minutes of walking
+FEW_TICKETS = "few_tickets"     # a shown stretch-window rests on fewer than T_FIRM tickets: never firm evidence
 
 
 class PlaceNotFound(KeyError):
@@ -83,9 +97,22 @@ def compute_bus_fare(dist_km: float, is_ac: bool) -> int:
     return 5 if dist_km <= 4.0 else 10 if dist_km <= 10.0 else 15
 
 
+# Devanagari is kept in a normalised name so Hindi place and stop search works. Spellings people mix up are folded
+# together: the nukta is dropped, chandrabindu = anusvara, short = long i / u, and a nasal + virama before a stop
+# consonant = anusvara (आनन्द = आनंद). The fold is applied to the typed text and to the stored names alike.
+_DEV_FOLD = str.maketrans({"\u093c": None, "\u200c": None, "\u200d": None, "\u0901": "\u0902", "\u0949": "\u093e",
+                           "\u0945": "\u0947", "\u0940": "\u093f", "\u0942": "\u0941", "\u0908": "\u0907",
+                           "\u090a": "\u0909"})
+_DEV_NASAL = re.compile("[\u0919\u091e\u0923\u0928\u092e]\u094d(?=[\u0915-\u0918\u091a-\u091d\u091f-\u0922\u0924-\u0927\u092a-\u092d])")
+
+
 def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+    s = str(s or "")
+    if s.isascii():
+        return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if c.isascii() or "\u0900" <= c <= "\u0963")
+    s = _DEV_NASAL.sub("\u0902", s.translate(_DEV_FOLD))
+    return re.sub(r"[^a-z0-9\u0900-\u0963]+", " ", s.lower()).strip()
 
 
 def _r(x: float) -> int:
@@ -162,10 +189,21 @@ def _rank(level: str) -> int:
     return RANK.get(level, -1)
 
 
+def clearly_better(alt: dict, fastest: dict) -> bool:
+    """The range rule: an option is offered as less crowded only when even its worst plausible headline (upper end
+    of the people range) is a better level than the fastest option's best plausible one (lower end). Where the two
+    ranges overlap the options are about the same and no trade-off is offered. Unknown (No data) never qualifies."""
+    alt_hi = headline_of(alt["segs"], "lvl_hi")["level"]
+    fast_lo = headline_of(fastest["segs"], "lvl_lo")["level"]
+    return 0 <= _rank(alt_hi) < _rank(fast_lo)
+
+
 # ---------------------------------------------------------------- the planner
 
 class Planner:
     """Everything is read once in `load`; `plan` and `search_places` are then pure lookups and searches."""
+
+    context = StretchContext()          # replaced by `load`; an empty one says nothing about nearby places
 
     # -------------------------------------------------------------- loading
 
@@ -189,6 +227,7 @@ class Planner:
         self._load_places(places, rd("hub_alias", True))
         self._load_crowding(Path(paths.processed) / "stretch_crowding.parquet")
         self._load_footpaths()
+        self.context = StretchContext.load(paths.processed)           # "nearby" places per stretch; empty if absent
         return self
 
     @staticmethod
@@ -298,6 +337,7 @@ class Planner:
         dflt = BUS_SPECS["12m_ac"]
         self.r_spec = [by.get(rid, _Spec(dflt.seats, dflt.rated_total, dflt.crush)) for rid in self.route_ids]
         self.r_bus_type, self.r_is_ac = ["12m_ac"] * self.n_routes, [True] * self.n_routes
+        self.r_ac_share = [0.0] * self.n_routes          # AC buses' share of the route's fleet mix; unknown counts 0
         if mix is not None:
             for r in mix.itertuples():
                 ri = self.route_ri.get(int(r.route_id))
@@ -306,6 +346,7 @@ class Planner:
                 shares = {"9m_devi": float(r.share_9m), "12m_nonac": float(r.share_12m_nonac), "12m_ac": float(r.share_12m_ac)}
                 self.r_bus_type[ri] = max(shares, key=lambda k: (shares[k], k == "12m_ac"))
                 self.r_is_ac[ri] = shares["12m_ac"] + shares["9m_devi"] >= 0.5
+                self.r_ac_share[ri] = min(1.0, max(0.0, shares["12m_ac"] + shares["9m_devi"]))
         self.shape = {}
         if shapes is not None:
             self.shape = {(int(a), int(b)): (c, float(d)) for a, b, c, d in
@@ -339,9 +380,44 @@ class Planner:
         self.uniq_names = list(uniq)
         self.hub_names = sorted({self.place_name[p] for p in self.alias.values()},
                                 key=lambda n: -max(self.place_routes[p] for p, nm in self.place_name.items() if nm == n))
+        self._load_hubs_hi()
+
+    def _load_hubs_hi(self, f: Path | None = None) -> None:
+        """Devanagari names of the major hubs (hubs_hi.yaml) join the place search: an exact Hindi name is an alias,
+        and each name is also a searchable name, so a word or a word start works. Search only; no model output."""
+        self.hub_hi, self.hub_key = {}, {}          # pid -> Devanagari names (first = the one shown) / English hub name
+        try:
+            spec = yaml.safe_load(Path(f or HUBS_HI_FILE).read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            return
+        found = {}
+        for hub, s in spec.items():
+            pid = self.alias.get(_norm(hub))
+            for m in ([] if pid is not None else (s.get("match") or [hub])):
+                row = next((r for r in self._rank_places(m) if r[0] <= 1), None)
+                if row is not None:
+                    pid = row[4]
+                    break
+            if pid is None:
+                continue
+            names = [str(x) for x in s.get("hi") or [] if _norm(x)]
+            if pid in found:                       # two hubs on one place (a terminal known by two names): keep both
+                found[pid][1].extend(n for n in names if n not in found[pid][1])
+            else:
+                found[pid] = (str(hub), names)
+        for pid, (hub, names) in found.items():
+            self.hub_hi[pid], self.hub_key[pid] = names, hub
+            for n in names:
+                k = _norm(n)
+                self.alias.setdefault(k, pid)
+                self.alias_c.setdefault(k.replace(" ", ""), pid)
+                self.name_idx.append((k, k.replace(" ", ""), tuple(k.split()), pid))
+                if k not in self.uniq_names:
+                    self.uniq_names.append(k)
 
     def _load_crowding(self, f: Path) -> None:
-        cols = ["route_id", "seq", "day_type", "window_start_min", "people_low", "people_mid", "people_high", "flags"]
+        cols = ["route_id", "seq", "day_type", "window_start_min", "people_low", "people_mid", "people_high", "flags",
+                "tickets", "buses"]
         sc = pd.read_parquet(f, columns=cols)
         start = pd.Series(self.r_row0, index=self.route_ids)
         self.crowd, self.wgrid = {}, {}
@@ -361,6 +437,16 @@ class Planner:
                 a = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
                 a[row, j] = g[k].to_numpy(dtype=np.float32)
                 arrs[k] = a
+            # the evidence mask (src/routing/evidence_mask.py): no bus ran or no ticket seen -> unknown (No data);
+            # a shown cell with fewer than T_FIRM tickets can never be firm evidence
+            tix = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
+            bus = np.full((self.n_rows, nwin), np.nan, dtype=np.float32)
+            tix[row, j] = g["tickets"].to_numpy(dtype=np.float32)
+            bus[row, j] = g["buses"].to_numpy(dtype=np.float32)
+            masked = is_masked(tix, bus)
+            for k in arrs:
+                arrs[k][masked] = np.nan
+            few = ~masked & ~is_firm_ok(tix)
             fl = np.zeros((self.n_rows, nwin), dtype=np.uint16)
             codes = []
             for s in g["flags"].fillna("").astype(str):
@@ -369,7 +455,7 @@ class Planner:
                 codes.append(self.flag_names.index(s))
             fl[row, j] = np.asarray(codes, dtype=np.uint16)
             self.crowd[day] = dict(step=step, nwin=nwin, low=arrs["people_low"], mid=arrs["people_mid"],
-                                   high=arrs["people_high"], flag=fl)
+                                   high=arrs["people_high"], flag=fl, few=few)
             self.wgrid[day] = self._weight_grid(self.crowd[day], seats, rated)
 
     @staticmethod
@@ -501,8 +587,11 @@ class Planner:
         out = []
         for tier, _e, _r2, name, pid in self._rank_places(q)[: max(0, int(limit))]:
             st = self.place_stops[pid]
-            out.append({"id": f"place:{pid}", "name": name, "lat": float(np.mean(self.stop_lat[st])),
-                        "lon": float(np.mean(self.stop_lon[st])), "routes": self._routes_at(pid), "match": names[tier]})
+            row = {"id": f"place:{pid}", "name": name, "lat": float(np.mean(self.stop_lat[st])),
+                   "lon": float(np.mean(self.stop_lon[st])), "routes": self._routes_at(pid), "match": names[tier]}
+            if self.hub_hi.get(pid):
+                row["name_hi"] = self.hub_hi[pid][0]
+            out.append(row)
         return out
 
     def _resolve(self, ref: str, notes: list[str]) -> _Place:
@@ -568,6 +657,8 @@ class Planner:
         flags = set()
         for j, _ in use:
             flags.update(x for x in self.flag_names[int(c["flag"][row, j])].split(",") if x)
+            if c["few"][row, j]:
+                flags.add(FEW_TICKETS)
         return vals[0], vals[1], vals[2], flags
 
     # -------------------------------------------------------------- waits
@@ -602,20 +693,23 @@ class Planner:
             near[s] = 0.0
         return near
 
-    def _raptor(self, org: dict[int, float], dst: dict[int, float], dep: float, day: str, beta: float):
+    def _raptor(self, org: dict[int, float], dst: dict[int, float], dep: float, day: str, beta: float,
+                walk_w: float = 1.0, change_pen: float = 0.0, route_pen: list[float] | None = None):
         """One label search with in-vehicle minutes weighted by (1 + beta * w(level)). Returns one
-        leg list per round that improved the best known cost at the destination."""
+        leg list per round that improved the best known cost at the destination. The comfort options widen the
+        candidate set: `walk_w` weighs walking minutes, `change_pen` is added per boarding, `route_pen[ri]` is
+        extra weight per in-vehicle minute on a route (all three leave the real clock untouched)."""
         K, n = MAX_BUSES, self.n_stops
         best = [INF] * n
         cost = [[INF] * n for _ in range(K + 1)]
         tm = [[INF] * n for _ in range(K + 1)]
         par = [dict() for _ in range(K + 1)]
-        egress = {s: m / WALK_MPS / 60 for s, m in dst.items()}
+        egress = {s: m / WALK_MPS / 60 * walk_w for s, m in dst.items()}
         tlim = dep + MAX_TRIP_MIN
         marked = []
         for s, m in org.items():
             w = m / WALK_MPS / 60
-            cost[0][s], tm[0][s], best[s] = w, dep + w, w
+            cost[0][s], tm[0][s], best[s] = w * walk_w, dep + w, w * walk_w
             par[0][s] = ("org", m)
             marked.append(s)
         best_dest = INF
@@ -635,6 +729,7 @@ class Planner:
                 stops, segs, crow, fac = self.r_stops[ri], self.r_segs[ri], self.r_crow[ri], self.r_fac[ri]
                 nr = len(stops)
                 end = min(start + nr - 1, len(segs) - 1) if self.r_ring[ri] else nr - 1
+                rp = route_pen[ri] if route_pen is not None else 0.0
                 boarded = False
                 cc = ct = 0.0
                 bpos = bstop = 0
@@ -644,9 +739,9 @@ class Planner:
                     if boarded:
                         m = segs[p] * fac[int(ct // 60) % 24] / 60.0
                         if beta:
-                            cc += m * (1.0 + beta * weigh(crow[p], int((ct + m * 0.5) // GRID) % NSLOT))
+                            cc += m * (1.0 + rp + beta * weigh(crow[p], int((ct + m * 0.5) // GRID) % NSLOT))
                         else:
-                            cc += m
+                            cc += m * (1.0 + rp)
                         ct += m
                         if cc < best[s] and cc < best_dest and ct < tlim:
                             ck[s], tk[s], best[s] = cc, ct, cc
@@ -660,7 +755,7 @@ class Planner:
                         if c0 < best_dest and pt[s] < tlim:
                             got = self._board(ri, p, pt[s], day)
                             if got is not None:
-                                cand = c0 + got[1]
+                                cand = c0 + got[1] + change_pen
                                 if not boarded or cand < cc:
                                     boarded, bpos, bstop, bt = True, p, s, got[0]
                                     cc, ct = cand, float(got[0])
@@ -668,7 +763,7 @@ class Planner:
             for p in newm:
                 c, t = ck[p], tk[p]
                 for v, wm, dm in fps[p]:
-                    cc = c + wm
+                    cc = c + wm * walk_w
                     if cc < best[v] and cc < best_dest and t + wm < tlim:
                         ck[v], tk[v], best[v] = cc, t + wm, cc
                         pk[v] = ("fp", p, dm)
@@ -712,10 +807,14 @@ class Planner:
         t = float(dep)
         out_legs, segs, fare = [], [], 0
         fallback = []
+        walk_m = walk_min = ac_min = 0.0
+        ran = None                                      # buses that ran in the hour at the first boarding stop
         for leg in legs:
             if leg[0] == "walk":
                 minutes = leg[1] / WALK_MPS / 60 + (TRANSFER_BUFFER_MIN if leg[2] else 0.0)
                 out_legs.append({"mode": "walk", "meters": _r(leg[1]), "minutes": max(1, _r(minutes))})
+                walk_m += leg[1]
+                walk_min += minutes
                 t += minutes
                 continue
             _, ri, bpos, apos, bstop, astop = leg
@@ -726,6 +825,9 @@ class Planner:
             if fb:
                 fallback.append((self.r_short[ri], int(bt // 60) % 24))
             t = float(bt)
+            if ran is None:
+                hb = int(bt // 60)
+                ran = (self.cnt[self.r_row0[ri] + bpos][hb] if 0 <= hb < HOURS else 0) * self.rho_eff[day][ri][hb % 24]
             stops, fac, spec = self.r_stops[ri], self.r_fac[ri], self.r_spec[ri]
             nr = len(stops)
             rid = self.route_ids[ri]
@@ -749,10 +851,13 @@ class Planner:
                 else:
                     low, mid, high, flags = got_c
                     fl = sorted(flags)
+                    ev = _evidence(low, high, spec, fl, False)
                     rec.update(people=[_r(low), _r(mid), _r(high)], lvl=_level(mid, spec), lvl_lo=_level(low, spec),
-                               lvl_hi=_level(high, spec), evidence=_evidence(low, high, spec, fl, False), flags=fl)
+                               lvl_hi=_level(high, spec), flags=fl,
+                               evidence="rough" if ev == "many_tickets" and FEW_TICKETS in fl else ev)
                 lseg.append(rec)
                 segs.append(rec)
+                ac_min += m * self.r_ac_share[ri]
                 t += m
             fare += compute_bus_fare(dist / 1000.0, self.r_is_ac[ri])
             out_legs.append({"mode": "bus", "route": self.r_short[ri], "bus_type": self.r_bus_type[ri],
@@ -771,6 +876,8 @@ class Planner:
 
         return {"legs": out_legs, "segs": segs, "arrive": t, "arrive_r": _r(t), "dep": dep, "fare": fare,
                 "changes": max(0, len(buses) - 1), "no_data_share": (nod / total) if total else 1.0,
+                "walk_m": walk_m, "walk_min": walk_min, "ran": ran or 0.0,
+                "ac_share": (ac_min / total) if total else 0.0,
                 "tally": tally(), "tally_pess": tally(True), "spec": legs, "fallback": fallback,
                 "sig": tuple((l[1], l[4], l[5]) for l in buses),
                 "uncertain": any(l["_depart_min"] < NIGHT_BEFORE or l["_depart_min"] >= NIGHT_AFTER
@@ -778,7 +885,17 @@ class Planner:
 
     # -------------------------------------------------------------- plan
 
-    def plan(self, from_ref: str, to_ref: str, depart: str, day: str) -> dict:
+    def plan(self, from_ref: str, to_ref: str, depart: str, day: str, profile: str | None = None) -> dict:
+        """Up to three options. `profile` (seat | night | elderly | ac) swaps the "less crowded" slot for the trip
+        that suits that rider best; the answer then also carries the profile and a note per chosen option."""
+        if profile is not None and profile not in PROFILES:
+            raise ValueError("profile must be one of: " + ", ".join(PROFILES))
+        res = self._plan(from_ref, to_ref, depart, day, profile)
+        res["profile"] = profile
+        res["notes_hi"] = [note_hi(n) for n in res["notes"]]
+        return res
+
+    def _plan(self, from_ref: str, to_ref: str, depart: str, day: str, profile: str | None) -> dict:
         if day not in DAYS:
             raise ValueError("day must be weekday or weekend")
         dep = _parse_depart(depart)
@@ -796,8 +913,11 @@ class Planner:
             return res
         org, dst = self._access(o), self._access(d)
         trips: dict[tuple, dict] = {}
-        for beta in BETAS:
-            for legs in self._raptor(org, dst, dep, day, beta):
+        searches: list[tuple[float, dict]] = [(beta, {}) for beta in BETAS]
+        if profile is not None:
+            searches += self._profile_searches(profile)
+        for beta, extra in searches:
+            for legs in self._raptor(org, dst, dep, day, beta, **extra):
                 trip = self._run(legs, dep, day)
                 if trip is not None and trip["sig"] not in trips:
                     trips[trip["sig"]] = trip
@@ -808,17 +928,25 @@ class Planner:
         fastest = min(cands, key=lambda t: (t["arrive"], t["changes"], t["tally"]))
         fast_min = fastest["arrive"] - dep
         chosen: list[tuple[dict, list[str]]] = []
-        less = self._less_crowded(fastest, cands, dep)
+        pick = None
+        if profile is None:
+            less = self._less_crowded(fastest, cands, dep)
+            role = "less_crowded"
+        else:
+            pick = self._profile_pick(profile, fastest, cands, dep)
+            less, role = pick, PROFILE_ROLE[profile]
         if less is fastest:
-            chosen.append((fastest, ["fastest", "less_crowded"]))
+            chosen.append((fastest, ["fastest", role]))
         else:
             chosen.append((fastest, ["fastest"]))
             if less is not None:
-                chosen.append((less, ["less_crowded"]))
+                chosen.append((less, [role]))
         later = self._leave_later(fastest, dep, day)
         if later is not None:
             chosen.append((later, ["leave_later"]))
         res["options"] = [self._render(t, roles, fastest, t["dep"], fast_min) for t, roles in chosen]
+        if profile is not None:
+            self._annotate_profile(profile, res["options"], chosen, fastest, pick)
         seen = set()
         for t, _roles in chosen:
             for short, hour in t["fallback"]:
@@ -870,8 +998,131 @@ class Planner:
             alts.append(t)
         if not alts:
             return None
-        pool = alts + [fastest]
+        better = [t for t in alts if clearly_better(t, fastest)]      # range rule: overlapping ranges = about the same
+        if not better:
+            # no alternative is clearly better; "fastest and least crowded" only if none has fewer crowded minutes
+            return fastest if min(t["tally"] for t in alts) >= fastest["tally"] else None
+        pool = better + [fastest]
         return min(pool, key=lambda t: (t["tally"], t["arrive"], t is not fastest))
+
+    # -------------------------------------------------------------- comfort options
+
+    def _profile_searches(self, profile: str) -> list[tuple[float, dict]]:
+        """Extra label searches that make the comfort option's candidates exist at all (the usual three searches
+        only vary the crowding weight): less walking, fewer changes, or routes with more AC buses."""
+        if profile == "night":
+            return [(1.0, {"walk_w": 2.0}), (3.0, {"walk_w": 2.0})]
+        if profile == "elderly":
+            return [(0.0, {"walk_w": 3.0, "change_pen": 6.0}), (1.0, {"walk_w": 3.0, "change_pen": 6.0})]
+        if profile == "ac":
+            return [(beta, {"route_pen": [gamma * (1.0 - sh) for sh in self.r_ac_share]})
+                    for beta, gamma in ((0.0, 1.0), (1.0, 1.0), (0.0, 4.0))]
+        return []
+
+    @staticmethod
+    def _profile_key(profile: str, t: dict) -> tuple:
+        """Lower is better. Crowding uses the upper end of the people range (c crowded + st standing minutes)."""
+        c, st = t["tally"]
+        if profile == "seat":
+            return (SEAT_CROWDED_WEIGHT * c + st, c, t["arrive"])     # standing minutes count 1, crowded minutes 1.5
+        if profile == "night":
+            return (c + 0.5 * st + 0.5 * t["walk_min"] + NIGHT_STOP_COST / (1.0 + t["ran"]), t["arrive"])
+        if profile == "elderly":
+            return (t["walk_min"] + ELDERLY_CHANGE_MIN * t["changes"] + 0.25 * (c + 0.5 * st), t["arrive"])
+        return (-round(t["ac_share"], 1), c + st, t["arrive"])          # ac
+
+    @staticmethod
+    def _profile_gain(profile: str, alt: dict, fastest: dict, key) -> bool:
+        if profile == "ac":
+            return alt["ac_share"] - fastest["ac_share"] >= AC_MIN_GAIN
+        return key(fastest)[0] - key(alt)[0] >= PROFILE_MIN_GAIN
+
+    def _profile_pick(self, profile: str, fastest: dict, cands: list[dict], dep: float):
+        """The trip that suits `profile` best within the time budget; `fastest` itself when it wins or no
+        alternative is clearly better; None when there is no alternative to compare against."""
+        crowd_based = profile in ("seat", "night")
+        if crowd_based and fastest["no_data_share"] > NO_DATA_CUTOFF:
+            return None                      # no crowding data on the fastest ride: nothing to compare against
+        budget = max(fastest["arrive"] - dep + 15.0, (fastest["arrive"] - dep) * 1.3)
+        alts = []
+        for t in cands:
+            if t is fastest or t["arrive"] - dep > budget:
+                continue
+            if crowd_based:
+                if t["no_data_share"] > NO_DATA_CUTOFF or t["no_data_share"] > fastest["no_data_share"] + 0.2:
+                    continue                 # an alternative whose ride is mostly unknown only looks uncrowded
+                if t["tally"] < fastest["tally"] and t["tally_pess"] >= fastest["tally"] and \
+                        any("low_app_use" in s["flags"] for s in t["segs"]):
+                    continue                 # its advantage rests on legs flagged low app use
+            alts.append(t)
+        if not alts:
+            return fastest if profile == "ac" and fastest["ac_share"] >= 0.95 else None
+        key = lambda t: self._profile_key(profile, t)
+        best = min(alts, key=key)
+        return best if self._profile_gain(profile, best, fastest, key) else fastest
+
+    @staticmethod
+    def _profile_note(profile: str, t: dict, merged: bool) -> str:
+        if profile == "seat":
+            return ("We cannot promise a seat. The fastest option is also the one with the least crowded or "
+                    "standing time (upper estimate)." if merged else
+                    "We cannot promise a seat. Picked for the least time crowded or standing (upper estimate).")
+        if profile == "night":
+            tail = "This is not a safety rating."
+            return ("The fastest option is also the best match for fewer crowded stretches, shorter walks and "
+                    f"busier stops. {tail}" if merged else
+                    f"Picked for fewer crowded stretches, shorter walks and busier stops. {tail}")
+        if profile == "elderly":
+            return ("The fastest option is also the best match for less walking and fewer changes." if merged
+                    else "Picked for less walking and fewer changes, then less crowding.")
+        pct = int(round(100 * t["ac_share"]))
+        if pct == 0:
+            return "No route with AC buses was found for this journey. AC fares are usually higher."
+        if merged:
+            return (f"The fastest option already has the most AC buses we found: about {pct}% of the buses on "
+                    "these routes are AC. AC fares are usually higher.")
+        return (f"Picked for more AC buses: about {pct}% of the buses on these routes are AC. You may still get a "
+                "non-AC bus. AC fares are usually higher.")
+
+    def _annotate_profile(self, profile: str, options: list[dict], chosen, fastest: dict, pick) -> None:
+        """Put `profile_note` (+ `profile_note_hi`) on the option that answers the profile, and a tradeoff that
+        states only differences that are true."""
+        for opt, (t, roles) in zip(options, chosen):
+            merged = t is fastest
+            if PROFILE_ROLE[profile] not in roles and not (merged and pick is None):
+                continue
+            if merged and pick is None and not (profile == "ac" and round(t["ac_share"], 2) == 0.0):
+                note = "No other route fit this choice, so this is the only option shown."     # nothing to compare
+            else:
+                note = self._profile_note(profile, t, merged)
+            opt["profile_note"] = note
+            opt["profile_note_hi"] = note_hi(note)
+            if not merged:
+                opt["tradeoff"] = self._profile_tradeoff(profile, t, fastest, opt["minutes"],
+                                                         fastest["arrive_r"] - _r(fastest["dep"]))
+            elif profile in ("night", "elderly", "ac"):
+                opt["tradeoff"] = "Fastest, and the best match for this choice" if pick is not None else "Fastest"
+
+    @staticmethod
+    def _profile_tradeoff(profile: str, t: dict, fastest: dict, minutes: int, fast_minutes: int) -> str:
+        extra = minutes - fast_minutes
+        parts = []
+        (c, s), (fc, fs) = t["tally"], fastest["tally"]
+        if profile != "ac":
+            if fc - c >= 1:
+                parts.append("no crowded stretch" if c == 0 else f"{_r(fc - c)} fewer crowded min")
+            elif fc == c and fs - s >= 1:
+                parts.append(f"{_r(fs - s)} fewer standing min")
+        if profile in ("night", "elderly") and fastest["walk_min"] - t["walk_min"] >= 1:
+            parts.append(f"{_r(fastest['walk_min'] - t['walk_min'])} min less walking")
+        if profile in ("night", "elderly") and fastest["changes"] - t["changes"] >= 1:
+            parts.append("fewer changes")
+        if profile == "night" and t["ran"] >= 1.5 * fastest["ran"] and t["ran"] - fastest["ran"] >= 1:
+            parts.append("a busier boarding stop")
+        if profile == "ac":
+            parts.append("more AC buses")
+        lead = f"+{extra} min" if extra > 0 else "Same time"
+        return f"{lead}, {', '.join(parts) if parts else 'similar crowding'}"
 
     def _leave_later(self, fastest: dict, dep: float, day: str):
         base = self._headline_of_trip(fastest)["level"]
@@ -887,7 +1138,7 @@ class Planner:
             if t["arrive"] - t["dep"] > fast_min + max(10.0, 0.25 * fast_min):
                 continue                     # waiting for a rare bus can make it hours slower; not a useful offer
             lo, mid, hi = (headline_of(t["segs"], f)["level"] for f in ("lvl_lo", "lvl", "lvl_hi"))
-            if lo == mid == hi and _rank(mid) >= 0 and _rank(mid) < RANK[base]:
+            if lo == mid == hi and _rank(mid) >= 0 and _rank(mid) < RANK[base] and clearly_better(t, fastest):
                 return t
         return None
 
@@ -908,9 +1159,11 @@ class Planner:
                 coords = json.loads(shape[0]) if shape else [[float(self.stop_lat[a]), float(self.stop_lon[a])],
                                                              [float(self.stop_lat[b]), float(self.stop_lon[b])]]
                 segs.append({"from_stop_id": s["from_stop_id"], "to_stop_id": s["to_stop_id"],
+                             "from_name": self.stop_name[a], "to_name": self.stop_name[b],
                              "minutes": round(s["minutes"], 1), "level": s["lvl"], "evidence": s["evidence"],
                              "people": s["people"], "seats": s["seats"], "rated_total": s["rated_total"],
-                             "flags": s["flags"], "coords": coords})
+                             "flags": s["flags"], "coords": coords,
+                             **self.context.fields(s["from_stop_id"], s["to_stop_id"])})
             legs.append({k: v for k, v in leg.items() if k not in ("segments", "_depart_min")} | {"segments": segs})
         head = self._headline_of_trip(t)
         minutes = t["arrive_r"] - _r(dep)
@@ -928,8 +1181,9 @@ class Planner:
         if roles == ["fastest", "less_crowded"]:
             return "Fastest and least crowded"
         if roles == ["leave_later"]:
-            word = {"seats": "seats", "standing": "standing", "crowded": "crowded"}[head["level"]]
-            return f"Leave {_hhmm(t['dep'])} · usually {word} · arrive {_hhmm(t['arrive'])}"
+            word = {"seats": "no crowd seen", "standing": "usually standing",
+                    "crowded": "usually crowded"}[head["level"]]          # never promise a seat
+            return f"Leave {_hhmm(t['dep'])} · {word} · arrive {_hhmm(t['arrive'])}"
         extra = minutes - fast_minutes
         lead = f"+{extra} min" if extra > 0 else "Same time"
         c, s = t["tally"]

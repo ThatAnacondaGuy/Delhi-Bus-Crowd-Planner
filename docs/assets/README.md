@@ -11,8 +11,12 @@ Pictures used by the README, the technical note and the proposal.
 | `fig-travel-time-factor.svg` | Observed run time against the timetable, DTC and cluster, by hour. | `python docs/make_figures.py`, from `data/processed/planner/runtime_factors.parquet`. |
 | `fig-load-factor-bracket.svg` | Model load factor and full allocation against the published band. | `python docs/make_figures.py`, from `validation_report.json`. |
 | `fig-corridor-check.svg` | Corridor check against its chance baseline. | `python docs/make_figures.py`, from `validation_report.json`. |
-| `app-commuter-cp-to-anand-vihar.png`, `app-commuter-leave-later-mandi-house.png` | Commuter screen, 390 x 844 at 2x, on the full data. | Local server on the full data, Chrome in phone emulation (device scale 2), Connaught Place to ISBT Anand Vihar and Mandi House to Laxmi Nagar, weekday 18:00. |
+| `app-commuter-cp-to-anand-vihar.png`, `app-commuter-leave-later-chirag-delhi.png` | Commuter screen, 390 x 844 at 2x, on the full data. | Local server on the full data, Chrome in phone emulation (device scale 2), Connaught Place to ISBT Anand Vihar (weekday 18:00) and Chirag Delhi to Shivaji Stadium Terminal (weekday 09:00). |
 | `app-operator-view.png` | Operator view, 1440 x 900 at 2x. | Same local server, `/operator`. |
+| `round2-rider.png` | Four rider screens in phone frames: At my stop at ITO (weekday 18:00, replay), one bus opened, Fastest against Less crowded (ISBT Anand Vihar to Connaught Place), At my stop in Hindi. Transparent background. | `cd video && node scripts/capture_backup.mjs` (local server on port 8770, Chrome at device scale 2), then `npx remotion still src/backup/index.ts ShotRider ../docs/assets/round2-rider.png --image-format=png`. |
+| `round2-operator.png` | Operator view in two laptop frames: extra trips and corridor map; residents per bus and the first surprising finding. | Same captures, `npx remotion still src/backup/index.ts ShotOperator ../docs/assets/round2-operator.png --image-format=png`. |
+| `demo-60s.mp4` | The 60-second demo film (720p copy, under the 5 MB file limit): captions only, the rider app in a phone frame and the operator view in a laptop frame. | `cd video && npx remotion render src/backup/index.ts Backup out.mp4 --codec=h264 --crf=18`, from the same captures. |
+| `round2-demo-video.jpg` | Thumbnail for the film: the frame at 32 s with a play badge. | `npx remotion still src/backup/index.ts Thumb badge.png --image-format=png`, laid over that frame with ffmpeg. |
 
 Notes
 
