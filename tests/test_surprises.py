@@ -148,11 +148,18 @@ def test_weather_loader_and_a_missing_input_is_a_note_not_a_crash(tmp_path):
 
 def test_numbers_for_the_templates_and_merge_keeps_the_rest_of_findings(tmp_path):
     block = {"counts": {"clear": 1, "weak": 1, "no effect": 0}, "results": [
-        {"id": "rain_riders", "result": "weak", "estimate_pct": -5.3, "sample": {"rainy_hours": 21, "rainy_days": 4}},
-        {"id": "near_hospital", "result": "no effect", "estimate_pp": 0.2}]}
+        {"id": "rain_riders", "result": "weak", "estimate_pct": -5.3, "ci_low_pct": -8.0, "ci_high_pct": 4.0,
+         "sample": {"rainy_hours": 21, "rainy_days": 4, "dry_hours": 300}},
+        {"id": "festival_riders", "result": "clear", "estimate_pct": -50.9, "ci_low_pct": None,
+         "sample": {"days": 2, "ordinary_days": 11}},
+        {"id": "near_hospital", "result": "no effect", "estimate_pp": 0.2, "ci_low_pp": -0.4, "ci_high_pp": 0.8,
+         "sample": {"stretches_with": 50, "stretches_without": 60}}]}
     n = findings.surprise_numbers(block)
-    assert n["sp_rain_riders_pct"] == -5.3 and n["sp_rain_hours"] == 21 and n["sp_hospital_gap_pp"] == 0.2
-    assert n["sp_total"] == 2 and "sp_metro_gap_pp" not in n and findings.surprise_numbers(None) == {}
+    assert n["sp_rain_riders"] == -5.3 and n["sp_rain_riders_lo"] == -8.0 and n["sp_rain_riders_hi"] == 4.0
+    assert n["sp_rain_riders_n_a"] == 21 and n["sp_rain_riders_days"] == 4 and n["sp_rain_riders_result"] == "weak"
+    assert n["sp_festival_riders"] == -50.9 and "sp_festival_riders_lo" not in n and n["sp_festival_riders_n_b"] == 11
+    assert n["sp_near_hospital"] == 0.2 and n["sp_near_hospital_n_a"] == 50 and n["sp_near_hospital_result"] == "no effect"
+    assert n["sp_total"] == 3 and findings.surprise_numbers(None) == {}
     paths = Paths(tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, tmp_path)
     (tmp_path / "findings.json").write_text(json.dumps({"title": "keep me", "grid": {"a": 1}}))
     sp.merge_into_findings(paths, block)

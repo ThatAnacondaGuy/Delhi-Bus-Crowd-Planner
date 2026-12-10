@@ -58,8 +58,19 @@ Open the app at a bus stop and it lists the next buses there, which side of the 
 - **Live now, or Timetable. Never mixed up.** A bus seen on the Delhi Open Transit Data live feed is shown with a time range such as "4-7 min", worked out from where it is along its route. A bus that is not moving, or is not heading to your stop, is not given minutes. A bus we cannot see is listed at its timetable time and labelled **Timetable**. If the live feed is old or off, the screen says so and shows timetable times only. Late at night fewer buses report, and about {{gps_trips_ran_share_weekday:.0%}} of scheduled weekday trips were seen running in October, so timetable rows say that.
 - **A level per row, from the tickets.** Each row carries the usual crowding on the ride from this stop onward, for that route and hour, with how sure we are. It is the usual crowding, not the crowd on that bus: a live position shows where a bus is, not how full it is.
 - **A way on.** Tap a row for the next ten stops, and "Plan a trip from here" opens the planner with this stop filled in.
+- **What is nearby, never why.** The expanded row (and each stretch of a planned trip) lists what OpenStreetMap shows within {{osm_radius_m}} m of that stretch, for example "Nearby: 1 metro station · 2 hospitals". It is context for orientation. We tested whether such places go with more crowding and found no clear link (below), so the wording is "nearby", never "because".
 
 The data behind it is served by `/v1/stops/near`, `/v1/stops/search` and `/v1/stops/{stop_id}/next`. Live positions are fetched by the server at most every 20 seconds, however many people look; the key and vehicle plates never leave the server.
+
+**The arrival ranges have been checked, and the check is done.** `python -m src.live.backtest` replays {{arr_days}} recorded GPS days, asks the same arrival engine when each shown bus will reach a stop, and compares that with when it did. Of {{arr_timed:,}} timed arrivals, **{{arr_inside:.0%}} landed inside the range shown**, the median error was {{arr_median_abs:.1f}} minutes, and {{arr_no_show:.1%}} of buses shown with minutes never reached the stop within an hour. The ranges were widened to the measured error ({{arr_hw_lt8:.1f}}, {{arr_hw_8_15:.1f}} and {{arr_hw_15_30:.1f}} minutes either side by distance out). It checks the method on recorded days, not a held-out week or live feed delays; the technical note (6.8) has the table.
+
+### Also in the app
+
+- **Comfort options** on the planner: *Need a seat*, *Night (women)*, *Less walking*, *Prefer AC*. They re-rank by fewer crowded stretches, shorter walks, fewer changes or a higher AC share. They never promise a seat and make no safety claim; the card says so, and notes that AC fares are usually higher.
+- **Where to?** chips at a stop, a stop list when you type a bus number, and Hindi names for about 40 major hubs in search (the Hindi names are waiting for a native speaker's review).
+- **Rider reports.** One tap says "seats", "standing" or "packed" for a route at a stop. They are shown on their own as "Rider reports (not in the model)", never mixed into a level, stored without raw addresses and rate-limited. The demo Space's storage is ephemeral, so reports there do not last.
+- **Population map** on the operator view (the residents-per-bus finding below) and **offline mode**: the last results stay on screen with an "Offline" banner when the network drops.
+- **Hindi** for the server's own notes and "how sure" lines, as well as the screens.
 
 ## The problem
 
@@ -169,6 +180,23 @@ Join the WorldPop 2020 1 km population grid to the timetable and to the GPS chec
 
 Population: WorldPop (www.worldpop.org), 2020 1 km grid, Creative Commons Attribution 4.0; DOI 10.5258/SOTON/WP00647. Delhi boundary: © OpenStreetMap contributors (ODbL).
 
+## What open data adds: nearby places, and findings that surprised us
+
+**Nearby places.** From the OpenStreetMap Delhi extract we counted colleges and universities, schools, hospitals, offices, markets and malls, metro stations and railway stations ({{osm_pois_total:,}} places in Delhi after merging duplicates) within {{osm_radius_m}} m of each of {{osm_stretches_checked:,}} stretches, and {{osm_stretches_any:,}} have something listed. Counts only are kept (`data/processed/stretch_context.json`), and they appear as "Nearby: ..." on stretches. Volunteer-mapped data is uneven and multipolygon campuses are not read, so the counts are a floor.
+
+**Findings that surprised us, each marked clear, weak or no effect** (rules written in `src/pipeline/surprises.py` before the results were read; sample sizes in `/v1/findings` and on the operator view). *No effect* means we could not detect one with this sample, not that there is none. None of these says why.
+
+| Question | What we found | Rated |
+|---|---|---|
+| Do festival and holiday days (2 Oct, 20 Oct) carry fewer app riders? | {{sp_festival_riders:+.0f}}% riders and {{sp_festival_rpb:+.0f}}% riders per bus against {{sp_festival_riders_n_b}} ordinary dry weekdays; both days lie outside the ordinary range | **{{sp_festival_riders_result}}** |
+| Do rainy hours (at least 1 mm) change app riders? | {{sp_rain_riders:+.0f}}% (range {{sp_rain_riders_lo:+.0f}}% to {{sp_rain_riders_hi:+.0f}}%) over {{sp_rain_riders_n_a}} hours on {{sp_rain_riders_days}} days | **{{sp_rain_riders_result}}** |
+| ...and app riders per bus? | {{sp_rain_rpb:+.1f}}% (range {{sp_rain_rpb_lo:+.1f}}% to {{sp_rain_rpb_hi:+.1f}}%) | **{{sp_rain_rpb_result}}** |
+| Are peak-hour stretches near a hospital more often crowded? | {{sp_near_hospital:+.1f}} points (range {{sp_near_hospital_lo:+.1f}} to {{sp_near_hospital_hi:+.1f}}), {{sp_near_hospital_n_a:,}} stretches with one against {{sp_near_hospital_n_b:,}} without | **{{sp_near_hospital_result}}** |
+| ...near a metro station? | {{sp_near_metro:+.1f}} points (range {{sp_near_metro_lo:+.1f}} to {{sp_near_metro_hi:+.1f}}), {{sp_near_metro_n_a:,}} against {{sp_near_metro_n_b:,}} | **{{sp_near_metro_result}}** |
+| ...near a college or university? | {{sp_near_college:+.1f}} points (range {{sp_near_college_lo:+.1f}} to {{sp_near_college_hi:+.1f}}) | **{{sp_near_college_result}}** |
+
+In all, {{sp_clear}} of {{sp_total}} comparisons are clear, {{sp_weak}} weak and {{sp_none}} show no effect. What stands out is how small the place effects are: the gaps for hospitals, metro stations and colleges are within a couple of points either way and none is large, so "nearby" is orientation and not an explanation. The data are app tickets (about 1 in {{app_riders_one_in}} riders) from one October, so festival days and rain rest on a handful of days. Weather: Open-Meteo.com (CC BY 4.0, non-commercial use); places: © OpenStreetMap contributors (ODbL).
+
 ## Limits, stated plainly
 
 - **Most levels are a Rough guess, and a third have no record.** After the evidence rules above, {{mask_firm_after:.1%}} of stretch-half-hours rest on at least {{mask_t_firm}} tickets, {{mask_rough_after:.0%}} are a rough guess and {{mask_no_data_after:.0%}} are No data. The card says which one it is. "No crowd seen" is always a rough guess.
@@ -205,6 +233,8 @@ Python 3.12 and [`uv`](https://docs.astral.sh/uv/). The raw ticket and GTFS file
 Optional, after step 5:
 
 - **The open-data finding.** Put the WorldPop 2020 1 km India grid (`ind_ppp_2020_1km.tif`, from worldpop.org, CC BY 4.0) in `data/raw/worldpop/` and run `python -m src.pipeline.findings`; it writes `data/processed/findings.json` and `findings_cells.csv`.
+- **Nearby places and the surprising findings.** `python -m src.pipeline.context --download` fetches the OpenStreetMap Delhi extract (about 27 MB, ODbL) into `data/raw/osm/` and writes `data/processed/stretch_context.json`; then `python -m src.pipeline.surprises --fetch-weather` downloads October's hourly rain from Open-Meteo and adds the findings to `findings.json`. `python -m src.pipeline.findings` runs both comparisons again with the rest of the finding.
+- **Arrival accuracy.** `python -m src.live.backtest` replays recorded GPS days and writes `data/processed/arrival_accuracy.json`.
 - **Live buses at a stop.** Set the Open Transit Data key in the environment variable `OTD_API_KEY` (or put it on one line in `~/.otd_key`) before starting the server. Without a key the screen shows timetable times and says so.
 
 Tests: `python -m pytest`. Health check: `/v1/health` reports the data version and what is loaded. Interactive API docs: `/docs`.
@@ -213,7 +243,8 @@ Tests: `python -m pytest`. Health check: `/v1/health` reports the data version a
 
 ```text
 src/pipeline/    the eight stages: clean, resolve, network, gps, loads, operator, validate, render;
-                 findings.py (residents per bus that ran), geotiff.py (a small numpy GeoTIFF reader)
+                 findings.py (residents per bus that ran), geotiff.py (a small numpy GeoTIFF reader),
+                 context.py and osmpbf.py (OpenStreetMap places near each stretch), surprises.py (rain, festivals, places)
 src/live/        At my stop: live feed cache, arrival ranges, stop index, timetable fallback
 src/routing/     the planner: frequency-based round search, option roles, headline rules
 src/api/         FastAPI service, /v1/plan, /v1/crowding, /v1/corridors, /v1/operator/trips, /v1/stops/*, /v1/findings
@@ -240,13 +271,15 @@ tests/           unit, golden-journey and documentation tests
 | Delhi Open Transit Data, live bus positions | Where buses are now, for the At my stop screen; positions only, vehicle plates are hashed on arrival and never stored or served | No |
 | WorldPop 2020 1 km population grid, CC BY 4.0 | Residents per 1 km cell, for the residents-per-bus finding | Aggregate results only (`findings.json`, `findings_cells.csv`) |
 | OpenStreetMap, Delhi boundary, ODbL | The outline that decides which grid cells are inside Delhi | A 17 KB outline in `src/pipeline/delhi_boundary.json` |
+| OpenStreetMap contributors, Delhi extract from OpenStreetMap France, ODbL | Colleges, schools, hospitals, offices, markets and stations, counted within {{osm_radius_m}} m of each stretch | Counts only (`stretch_context.json`); the extract stays in `data/raw/osm/` |
+| Open-Meteo.com archive, CC BY 4.0 (non-commercial use) | Hourly rain for one point in central Delhi, October 2026, for the rain comparison | Aggregate results only (`findings.json`) |
 | Economic Survey of Delhi 2025-26 and CAG audit | Published ridership, bus-km and load factor, used as outside checks | Cited in the technical note |
 
 No ticket-level or vehicle-level data is committed or served; every response is an aggregate by route, stretch, corridor or scheduled trip.
 
 ## Phase 2
 
-The aim is the same product with the evidence getting stronger: more months of tickets, so more cells rest on many tickets; a way to find out how many people really ride (a small on-bus count on a few corridors, if the transport department agrees); GPS stop times at scale to link a ticket to its exact trip; a measured accuracy check of the live arrival ranges; full Hindi stop search; and a hosted version that can serve many riders. The technical note lists them with the reason for each.
+The aim is the same product with the evidence getting stronger: more months of tickets, so more cells rest on many tickets; a way to find out how many people really ride (a small on-bus count on a few corridors, if the transport department agrees); GPS stop times at scale to link a ticket to its exact trip; a longer, held-out accuracy check of the live arrival ranges (a first one on recorded days is done); a native-speaker review of the Hindi wording and full Hindi stop search; and a hosted version that can serve many riders. The technical note lists them with the reason for each.
 
 ## Team
 

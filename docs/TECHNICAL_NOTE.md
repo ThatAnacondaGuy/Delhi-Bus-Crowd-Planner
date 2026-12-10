@@ -164,6 +164,38 @@ The screen for a rider standing at a stop (`src/live/`, `src/api/stops.py`). `/v
 
 Population: WorldPop (www.worldpop.org), 2020 1 km grid, CC BY 4.0, DOI 10.5258/SOTON/WP00647. Boundary: (c) OpenStreetMap contributors, ODbL. The ranked list and every cell are in `data/processed/findings.json` and `findings_cells.csv`, and are served at `/v1/findings`; `/v1/findings/cells` returns every cell as GeoJSON (rank 1 is the most residents per bus that ran; unranked cells carry the reason) for the map on the operator view.
 
+### 2.12 Nearby places (OpenStreetMap)
+
+`python -m src.pipeline.context` counts, for every stretch (the line between two consecutive stops of a route), the OpenStreetMap places within 400 m of that line, and writes aggregate counts to `data/processed/stretch_context.json`.
+
+- **Source.** The Delhi (National Capital Territory) extract published by OpenStreetMap France, downloaded once into `data/raw/osm/` (about 27 MB, ODbL, not committed). The public Overpass server refused this machine, so the extract is the fallback; it is read with a small dependency-free PBF reader (`src/pipeline/osmpbf.py`).
+- **What is counted.** Metro stations, other railway stations, colleges and universities, hospitals, markets and malls, offices and schools: 4,151 places inside the Delhi boundary after merging duplicates (same kind and name within 150 m; stations within 400 m). Ways are placed at the centre of their bounding box. Relations (multipolygons) are not read, so a campus mapped only as a relation is missed and every count is a floor; OpenStreetMap is volunteer-mapped and uneven (offices and schools are the least complete).
+- **Per stretch.** A place counts when it is within 400 m of the stretch line (point to line distance). 12,080 of 15,119 stretches have at least one. The same place near two consecutive stretches counts in both, so the counts of neighbouring stretches must not be added.
+- **Words.** The planner's stretch sheet and the At my stop rows carry `why` and `why_hi`: "Nearby: 1 metro station · 2 hospitals", at most three kinds in a fixed order, with minimum counts for offices (5) and schools (2). The wording is "nearby" because 2.13 finds no clear link between these places and how crowded a stretch is. The Hindi wording needs a native speaker's review.
+
+### 2.13 Surprising findings
+
+`python -m src.pipeline.surprises` (also run by `src.pipeline.findings`) asks whether rain, festival days and nearby places go with more crowding. Every result is marked **clear**, **weak** or **no effect**, with its sample size, in `findings.json` (`surprises`) and on the operator view. The rules were written into the module before any result was read.
+
+- **Rain.** Open-Meteo archive, hourly precipitation for one point in central Delhi in October 2026 (CC BY 4.0, non-commercial use; ERA5 reanalysis). A rainy hour has at least 1 mm. Each rainy weekday hour (06:00 to 21:59, outside the data holes listed in section 1) is compared with the average dry weekday hour at the same time of day; the 95% range resamples whole days, because the rainy hours of a day are not independent. "Clear" needs the range to exclude zero, an effect of at least 5% and at least 5 rainy days.
+- **Festival days.** The days in our calendar that are cut out of the model, 2 October (Gandhi Jayanti, a public holiday) and 20 October (Dussehra), against the dry ordinary weekdays, 06:00 to 18:59. With two days no interval is claimed: "clear" means both days lie outside the ordinary weekdays' range on the same side and the mean differs by at least 10%.
+- **Nearby places.** The share of weekday peak-hour (08:00-10:00, 17:00-20:00) stretch-windows that the table rates crowded, among those it can rate (after the evidence mask), for stretches with a place of that kind within 400 m against those without; stretches with a stop outside the Delhi boundary are left out. The 95% range resamples stretches. "Clear" needs the range to exclude zero and a gap of at least 2 points. There is no adjustment for route, time of day or stop spacing.
+
+| Comparison | Result | Estimate (95% range) | Sample |
+|---|---|---|---|
+| Festival days, app riders | **clear** | -51% | 2 days against 11 |
+| Festival days, app riders per bus | **clear** | -22% | same |
+| Rainy hours, app riders | **weak** | -5.3% (-8.0 to +4.0) | 21 hours on 4 days against 241 dry hours |
+| Rainy hours, app riders per bus | **no effect** | +0.3% (-2.3 to +3.8) | same |
+| Heavy-rain days (at least 15 mm), app riders | **no effect** | -2.8% | 3 days against 11 |
+| Hospital within 400 m, crowded share | **weak** | -1.1 points (-1.6 to -0.7) | 5,357 stretches against 6,308 |
+| Metro station within 400 m | **weak** | -1.8 points (-2.3 to -1.3) | 4,058 against 7,607 |
+| College or university within 400 m | **no effect** | -0.1 points (-0.7 to +0.6) | 2,162 against 9,503 |
+
+2 of the 13 comparisons we ran are clear, 5 weak and 6 show no effect (the others are in `findings.json`). "No effect" means we cannot detect one with this sample; it is not proof that there is none. These are app tickets (about 1 in 44 riders) from one month, so the festival and rain results rest on a few days, and "riders per bus" counts buses that sold at least one app ticket that hour, not buses on the road. None of this says why.
+
+Weather data by Open-Meteo.com (CC BY 4.0). Places: (c) OpenStreetMap contributors, ODbL.
+
 ---
 
 ## 3. Assumptions
@@ -376,7 +408,7 @@ What we would do with more time, in order of how much it would change the answer
 2. **More months of tickets**, so more cells move from Rough guess to many tickets and seasonal effects can be separated.
 3. **Link a ticket to its exact trip with GPS stop times** (the stop-time check we designed and did not build), to replace the share-that-ran estimate with a per-trip one and to settle which clock, ticket or GPS, is right.
 4. **Use free-ride and pass counts** if the operator can share them by route, to scale by rider type.
-5. **Measure the live arrival ranges** of 2.10 on live buses over a longer record (6.8 covers recorded days only), and add live load per bus, so levels become "now" as well as "usually".
+5. **Extend the arrival check.** 6.8 measured the live arrival ranges of 2.10 on recorded days. A held-out week and the delay of the live feed on the day are still unmeasured, and live load per bus is still missing, so levels are "usually" and not yet "now".
 6. **Full Hindi stop search** and user testing with real riders.
 7. **A hosted service** that can serve many riders at once, in place of the free static demo.
 
@@ -425,6 +457,10 @@ python -m src.pipeline.run        # resumable; the last stage renders this note
 python -m pytest
 # optional open-data finding: put ind_ppp_2020_1km.tif (WorldPop, CC BY 4.0) in data/raw/worldpop/
 python -m src.pipeline.findings  # writes data/processed/findings.json and findings_cells.csv
+# optional nearby places and surprising findings (downloads about 27 MB from OpenStreetMap France, ODbL; a few KB from Open-Meteo)
+python -m src.pipeline.context --download
+python -m src.pipeline.surprises --fetch-weather
+python -m src.live.backtest      # arrival accuracy on recorded GPS days (needs the recorded day files)
 ```
 
 ### E. Sources
@@ -434,6 +470,8 @@ python -m src.pipeline.findings  # writes data/processed/findings.json and findi
 - DTC e-bus tender (cl. 28.2), CESL tender, JBM Ecolife release, PTI report on DEVI buses (seats and capacities).
 - WorldPop, 2020 1 km population grid (CC BY 4.0), DOI 10.5258/SOTON/WP00647: <https://www.worldpop.org>
 - OpenStreetMap contributors, Delhi boundary (ODbL): <https://www.openstreetmap.org/copyright>
+- OpenStreetMap contributors, Delhi extract from OpenStreetMap France (ODbL): <https://download.openstreetmap.fr/extracts/asia/india/national_capital_territory_of_delhi-latest.osm.pbf>
+- Open-Meteo.com archive API, hourly precipitation (CC BY 4.0, non-commercial use): <https://open-meteo.com/en/docs/historical-weather-api>
 - Delhi Open Transit Data, vehicle positions: <https://otd.delhi.gov.in>
 - Transport Stack hackathon pages and Problem 2 brief: <https://delhi.transportstack.in/hackathon/>
 

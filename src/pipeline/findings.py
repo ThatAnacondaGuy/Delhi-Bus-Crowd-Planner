@@ -311,28 +311,29 @@ def surprises_block(paths: Paths, processed: Path) -> dict | None:
 
 
 def surprise_numbers(block: dict | None) -> dict:
-    """Flat numbers the templates quote from the surprising findings; only the ones that exist."""
+    """Flat numbers the templates quote from the surprising findings. For every result id: `sp_<id>` (the estimate:
+    percent for rain and festival days, percentage points for nearby places), `_lo` and `_hi` when there is an
+    interval, `_result` (clear, weak or no effect) and the sample sizes `_n_a` and `_n_b`."""
     if not block:
         return {}
-    by = {r["id"]: r for r in block.get("results", [])}
-    out = {"sp_clear": block["counts"]["clear"], "sp_weak": block["counts"]["weak"],
-           "sp_none": block["counts"]["no effect"], "sp_total": len(block.get("results", []))}
-    for key, rid, field in (("sp_rain_riders_pct", "rain_riders", "estimate_pct"),
-                            ("sp_rain_rpb_pct", "rain_rpb", "estimate_pct"),
-                            ("sp_festival_riders_pct", "festival_riders", "estimate_pct"),
-                            ("sp_festival_rpb_pct", "festival_rpb", "estimate_pct"),
-                            ("sp_hospital_gap_pp", "near_hospital", "estimate_pp"),
-                            ("sp_metro_gap_pp", "near_metro", "estimate_pp"),
-                            ("sp_college_gap_pp", "near_college", "estimate_pp")):
-        if rid in by:
-            out[key] = by[rid][field]
-    for key, rid in (("sp_rain_result", "rain_riders"), ("sp_hospital_result", "near_hospital"),
-                     ("sp_metro_result", "near_metro"), ("sp_festival_result", "festival_riders")):
-        if rid in by:
-            out[key] = by[rid]["result"]
-    if "rain_riders" in by:
-        s = by["rain_riders"]["sample"]
-        out.update({"sp_rain_hours": s["rainy_hours"], "sp_rain_days": s["rainy_days"]})
+    out: dict = {"sp_clear": block["counts"]["clear"], "sp_weak": block["counts"]["weak"],
+                 "sp_none": block["counts"]["no effect"], "sp_total": len(block.get("results", []))}
+    for r in block.get("results", []):
+        k = f"sp_{r['id']}"
+        pp = "estimate_pp" in r
+        out[k] = r["estimate_pp" if pp else "estimate_pct"]
+        for end in ("lo", "hi"):
+            v = r.get(f"ci_{'low' if end == 'lo' else 'high'}_{'pp' if pp else 'pct'}")
+            if v is not None:
+                out[f"{k}_{end}"] = v
+        out[f"{k}_result"] = r["result"]
+        sm = r.get("sample", {})
+        if "rainy_hours" in sm:
+            out.update({f"{k}_n_a": sm["rainy_hours"], f"{k}_n_b": sm["dry_hours"], f"{k}_days": sm["rainy_days"]})
+        elif "days" in sm:
+            out.update({f"{k}_n_a": sm["days"], f"{k}_n_b": sm["ordinary_days"]})
+        elif "stretches_with" in sm:
+            out.update({f"{k}_n_a": sm["stretches_with"], f"{k}_n_b": sm["stretches_without"]})
     return out
 
 
