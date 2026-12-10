@@ -20,6 +20,7 @@ import pandas as pd
 import yaml
 
 from src.pipeline.config import BUS_SPECS, MIN_DAILY_TRIPS, PLACE_RADIUS_M, WINDOWS
+from src.pipeline.context import StretchContext
 from src.routing.evidence_mask import is_firm_ok, is_masked
 from src.routing.hindi import note_hi
 from src.pipeline.loads import _level_v, evidence as _evidence, level as _level
@@ -202,6 +203,8 @@ def clearly_better(alt: dict, fastest: dict) -> bool:
 class Planner:
     """Everything is read once in `load`; `plan` and `search_places` are then pure lookups and searches."""
 
+    context = StretchContext()          # replaced by `load`; an empty one says nothing about nearby places
+
     # -------------------------------------------------------------- loading
 
     @classmethod
@@ -224,6 +227,7 @@ class Planner:
         self._load_places(places, rd("hub_alias", True))
         self._load_crowding(Path(paths.processed) / "stretch_crowding.parquet")
         self._load_footpaths()
+        self.context = StretchContext.load(paths.processed)           # "nearby" places per stretch; empty if absent
         return self
 
     @staticmethod
@@ -1158,7 +1162,8 @@ class Planner:
                              "from_name": self.stop_name[a], "to_name": self.stop_name[b],
                              "minutes": round(s["minutes"], 1), "level": s["lvl"], "evidence": s["evidence"],
                              "people": s["people"], "seats": s["seats"], "rated_total": s["rated_total"],
-                             "flags": s["flags"], "coords": coords})
+                             "flags": s["flags"], "coords": coords,
+                             **self.context.fields(s["from_stop_id"], s["to_stop_id"])})
             legs.append({k: v for k, v in leg.items() if k not in ("segments", "_depart_min")} | {"segments": segs})
         head = self._headline_of_trip(t)
         minutes = t["arrive_r"] - _r(dep)

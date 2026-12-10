@@ -130,6 +130,7 @@
           level: levelKey(s.level), evidence: s.evidence || "none",
           people: p ? { lo: p[0], mid: p[1], hi: p[2] } : null, seats: s.seats == null ? null : Number(s.seats),
           rated: s.rated_total == null ? null : Number(s.rated_total), flags: s.flags || [],
+          why: s.why || null, why_hi: s.why_hi || null,       // what OpenStreetMap lists nearby; null when nothing
         });
       });
     }

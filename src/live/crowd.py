@@ -67,7 +67,7 @@ class CrowdTable:
             level, evidence = self.cell(crow[end], t + m / 2, day)
             a, b = stops[k if k < nr else k - (nr - 1)], stops[end if end < nr else end - (nr - 1)]
             out.append({"minutes": max(m, 0.1), "level": level, "leg": 0, "from_name": p.stop_name[a],
-                        "to_name": p.stop_name[b],
+                        "to_name": p.stop_name[b], "from_stop_id": p.stop_ids[a], "to_stop_id": p.stop_ids[b],
                         "evidence": {"firm": "many_tickets", "rough": "rough"}.get(evidence, "none")})
             t += m
             total += m

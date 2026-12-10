@@ -149,7 +149,18 @@ class StopService:
                 "source": source, "eta": eta, "time": time, "level": head["level"], "evidence": head["evidence"],
                 "how_sure": _how_sure(head["level"], head["evidence"], head["stretch"], source == "live"),
                 "how_sure_hi": how_sure_hi(head["level"], head["evidence"], head["stretch"], source == "live"),
-                "next_stops": nxt}
+                "next_stops": nxt, **self._why(ri, pos, day, t_min, head["stretch"])}
+
+    def _why(self, ri: int, pos: int, day: str, t_min: float, stretch: dict | None) -> dict:
+        """What is listed near the stretch the level is about: the strongest one when there is one, else the first
+        stretch of the ride. Always "nearby" wording; None when nothing is listed there."""
+        ride = self.crowd.ride(ri, pos, t_min, day)
+        if not ride:
+            return {"why": None, "why_hi": None}
+        seg = ride[0]
+        if stretch:
+            seg = next((s for s in ride if s["from_name"] == stretch["from"]), seg)
+        return self.p.context.fields(seg["from_stop_id"], seg["to_stop_id"])
 
     def _notes(self, rows, status, age, live_ok, at_min, typed, stationary, at_start, any_calls,
                replay_date=None) -> list[str]:

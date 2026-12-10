@@ -10,6 +10,7 @@
       "level": "crowded", "evidence": "firm",
       "how_sure": "Seen often in tickets on this ride at this hour. Usual crowding, not this bus.",
       "how_sure_hi": "इस घंटे इस सफ़र पर टिकटों में अक्सर यही दिखा है। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।",
+      "why": "Nearby: 1 metro station · 2 hospitals", "why_hi": "आसपास: 1 मेट्रो स्टेशन · 2 अस्पताल",
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram",
                      "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
     },
@@ -19,6 +20,7 @@
       "level": "standing", "evidence": "rough",
       "how_sure": "Rough guess: the tickets behind it are few or too mixed to be sure. Usual crowding, not this bus.",
       "how_sure_hi": "अंदाज़ा: इसके पीछे के टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते। यह इस सफ़र की आम भीड़ है, इसी बस की नहीं।",
+      "why": null, "why_hi": null,
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar Xing", "Sarita Vihar K Block", "Jasola Vihar",
                      "Shaheen Bagh", "Kalindi Kunj", "Kalindi Kunj Metro Station", "Madanpur Khadar Crossing", "Indian Gas Plant"]
     },
@@ -28,6 +30,7 @@
       "level": "no_data", "evidence": "none",
       "how_sure": "No usable ticket record for this ride at this hour.",
       "how_sure_hi": "इस घंटे इस सफ़र का टिकटों में कोई भरोसेमंद रिकॉर्ड नहीं है।",
+      "why": null, "why_hi": null,
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram",
                      "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
     },
@@ -37,6 +40,7 @@
       "level": "seats", "evidence": "rough",
       "how_sure": "Rough guess: no crowd seen in the tickets, but they are few or too mixed to be sure.",
       "how_sure_hi": "अंदाज़ा: टिकटों में भीड़ नहीं दिखी, पर टिकट कम या मिले-जुले हैं, इसलिए पक्का नहीं कह सकते।",
+      "why": null, "why_hi": null,
       "next_stops": ["Harkesh Nagar", "Apollo Hospital", "Sarita Vihar", "Madanpur Khadar Crossing", "Haldiram / Maruti Factory",
                      "Ali Village", "Onida Factory", "Power House(Badarpur)", "Badarpur Village", "Badarpur Jaitpur Crossing"]
     }

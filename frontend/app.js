@@ -646,6 +646,8 @@
       if (r.seats !== null && r.rated !== null) bits.push(`${r.seats} ${tx("seatsWord")}, ${tx("ratedFor")} ${r.rated}`);
       li.append(h("p", "stretch-sub", bits.join(" · ")));
     }
+    const near = state.lang === "hi" ? (r.why_hi || r.why) : r.why;      // "Nearby: ..." from OpenStreetMap, never a cause
+    if (near) li.append(h("p", "stretch-sub stretch-near", near));
     return li;
   }
 
@@ -662,6 +664,11 @@
         body.push(list);
       }
       list.append(stretchItem(r));
+    }
+    if (rows.some((r) => r.why || r.why_hi)) {
+      body.push(h("p", "stretch-sub", state.lang === "hi"
+        ? "आसपास की जगहें: © OpenStreetMap योगदानकर्ता (ODbL)। ये पास की जगहें हैं, भीड़ की वजह नहीं।"
+        : "Nearby places: © OpenStreetMap contributors (ODbL). Places that are close by, not the reason for the crowd."));
     }
     openSheet(tx("stretchTitle"), body, opener);
   }
