@@ -97,4 +97,4 @@ An on-bus count on a few corridors to replace our one unverifiable step, the sca
 
 </div>
 
-<p class="credit">Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing. Live positions: Delhi Open Transit Data. Population: WorldPop 2020 1 km grid, CC BY 4.0 (DOI 10.5258/SOTON/WP00647). Delhi boundary and nearby places: (c) OpenStreetMap contributors, ODbL. Rain: Open-Meteo.com, CC BY 4.0. Aggregates only: no ticket-level or vehicle-level data is published. Figures rendered from run 20261209-1256-1f0fd5c1, code bff399f, 2026-12-09.</p>
+<p class="credit">Data: Transport Stack / IIIT Delhi; ticketing from ONDC e-ticketing. Live positions: Delhi Open Transit Data. Population: WorldPop 2020 1 km grid, CC BY 4.0 (DOI 10.5258/SOTON/WP00647). Delhi boundary and nearby places: (c) OpenStreetMap contributors, ODbL. Rain: Open-Meteo.com, CC BY 4.0. Aggregates only: no ticket-level or vehicle-level data is published. Figures rendered from run 20261210-1933-01149542, code 749afe8, 2026-12-10.</p>

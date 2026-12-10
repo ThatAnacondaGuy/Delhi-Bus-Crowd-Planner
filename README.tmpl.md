@@ -12,11 +12,71 @@
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-5f6670)](LICENSE)
 
 **[Live demo](https://huggingface.co/spaces/ThatAnacondaGuy/delhi-bus-crowd-planner)** ·
+**[60-second demo film](docs/assets/demo-60s.mp4)** ·
 **[Technical note](docs/TECHNICAL_NOTE.md)** ·
 **[Proposal (PDF)](docs/PROPOSAL.pdf)** ·
 **[Validation report](data/processed/validation_report.md)**
 
 <br>
+
+<a href="docs/assets/demo-60s.mp4"><img src="docs/assets/round2-demo-video.jpg" alt="Thumbnail of the 60-second demo film: the planner on a phone, the fastest bus usually standing and a less crowded bus two minutes later, with a Watch the 60-second demo button" width="760"></a>
+
+<sub><b>60-second walk-through</b> of the real app, captions only: the rider app on a phone, then the operator view. <a href="docs/assets/demo-60s.mp4">Watch or download (MP4, 720p, 4 MB)</a>.</sub>
+
+<br><br>
+
+<img src="docs/assets/round2-rider.png" alt="Four phone screens of the rider app: At my stop at ITO with the next buses and their usual crowding, one bus opened to show how sure we are and its next stops, Fastest against Less crowded for ISBT Anand Vihar to Connaught Place, and the At my stop screen in Hindi" width="100%">
+
+<sub><b>At my stop</b> (ITO, weekday 18:00) · <b>tap a bus</b>: how sure, what is nearby, next stops · <b>fastest or less crowded</b> · <b>हिन्दी</b> throughout</sub>
+
+</div>
+
+---
+
+## Round 2: what is new since Phase 1
+
+Phase 1 answered one question: *how crowded is this trip, usually?* For the final we made it something a rider uses while standing at the stop, and an operator uses to decide where one more bus helps most. Then we checked what we added.
+
+<p align="center"><img src="docs/assets/round2-operator.png" alt="Two laptop screens of the operator view: the ranked extra trips with the corridor map, and the residents-per-bus map of Delhi in 1 km squares above the surprising findings" width="100%"><br><sub><b>Operator view.</b> Left: the departures where one extra bus takes the most people out of crowded buses, and the corridor map. Right: residents per bus that ran, in 1 km squares, and the start of the surprising findings.</sub></p>
+
+| New for the final | What it does |
+|---|---|
+| **At my stop** | The next buses at a stop, which side of the road to wait on, an arrival range for each bus and how crowded the ride from here usually is ([below](#at-my-stop)) |
+| **Hindi first** | The first screen asks the language once; every screen, label, server note and "how sure" line is in Hindi, and about 50 major hubs can be searched by their Hindi names |
+| **Where to? and bus numbers** | Hubs one bus reaches from this stop, one tap to plan; type a bus number to see all its stops in both directions |
+| **Each stretch, and what is nearby** | Tap the colour bar of a trip to see the crowding between every two stops, with the places OpenStreetMap lists nearby (orientation only, never a cause) |
+| **Comfort options** | *Need a seat*, *Night (women)*, *Less walking*, *Prefer AC* re-rank the same trips; no seat or safety promise |
+| **Residents per bus** | WorldPop population against the buses that actually ran: where each bus serves the most people |
+| **Surprising findings** | Festival days, rain, and stops near hospitals, metro stations and colleges, each rated clear, weak or no effect |
+| **Rider reports, saved stops, offline** | One-tap "seats / standing / packed" kept apart from the model; pinned routes; the last results stay on screen when the network drops |
+| **The full app online** | The Hugging Face Space now runs the whole app (planner, At my stop, operator view), not a page of precomputed answers |
+
+**Checked, not just built.**
+
+- **Arrival ranges:** on {{arr_days}} recorded GPS days, **{{arr_inside:.0%}} of {{arr_timed:,}} timed arrivals landed inside the range shown**, median error {{arr_median_abs:.1f}} minutes ([details](#at-my-stop)).
+- **Surprising findings:** {{sp_clear}} of {{sp_total}} comparisons are clear, {{sp_weak}} weak and {{sp_none}} show no effect. Festival days had {{sp_festival_riders:+.0f}}% app riders against ordinary weekdays (rated: {{sp_festival_riders_result}}); rainy hours {{sp_rain_riders:+.0f}}% (rated: {{sp_rain_riders_result}}) ([table](#what-open-data-adds-nearby-places-and-findings-that-surprised-us)).
+- **What we tried and did not ship.** After Phase 1 we tried four changes to the crowding model (free riders as a range, borrowing strength from neighbouring hours, a GPS clock correction, night-time trip data) and measured each against the same checks. The changes were small, about a point at most and some of it built into how we measured, and the GPS clock correction made arrival times slightly worse. So the crowding estimates are still the Phase 1 model's; what changed is how we show them (for example the *No crowd seen* label, which promises nothing about seats, and *No data* where tickets are too few).
+
+**When the live feed is down, the app says so.** In December 2026 Delhi's Open Transit Data feed began refusing every request (HTTP 401). The app does not hide it. Run locally, it replays real buses recorded on an October day at the same time of day, and every such row says **Replay**; the hosted demo shows timetable times, labelled **Timetable**. When the feed is back, live arrivals return with no code change.
+
+**What would make it sharper.** The transport department already holds the numbers this model has to estimate. Every DTC and cluster bus has had a cashless ticket machine since October 2025 ([ETV Bharat](https://www.etvbharat.com/en/!state/dtc-cashless-ticketing-system-now-implemented-on-all-delhi-buses-enn25100503259)), and since 1 October 2026 a woman's free ride counts only when her Pink Saheli card is tapped on that machine ([ThePrint](https://theprint.in/india/pink-ticket-facility-extended-for-women-passengers-in-delhi-till-sep-30/3045807/)). Our tickets are the app share only, which the [hackathon page](https://delhi.transportstack.in/hackathon/) puts at 3-4% of bus tickets. With October totals by route and day from every ticket channel, and Pink Saheli taps by route and hour, the scaling step would become a measurement instead of an assumption.
+
+## Try it
+
+**Live demo:** <https://huggingface.co/spaces/ThatAnacondaGuy/delhi-bus-crowd-planner>
+It runs the full app: type any two places, open any stop, and see the operator view at `/operator`. On a phone, open the app directly at <https://thatanacondaguy-delhi-bus-crowd-planner.hf.space> (it can be added to the home screen). The first request after the Space has been idle can take about 15 seconds while it wakes up. The same app runs on your own computer from this repository ([Quick start](#quick-start)).
+
+Five journeys to try first (weekday):
+
+| # | Journey | Leaves | What it shows |
+|---|---|---|---|
+| 1 | ISBT Anand Vihar → Connaught Place | 18:00 | The brief's own example |
+| 2 | Connaught Place → ISBT Anand Vihar | 18:00 | The reverse trip: the same road, a different answer by direction |
+| 3 | Ambedkar Nagar → ITO | 09:00 | A morning trip on the Ambedkar Nagar – ITO corridor |
+| 4 | Chirag Delhi → Shivaji Stadium Terminal | 09:00 | A **Leave later** card: a later bus that is really better |
+| 5 | Ambedkar Nagar → AIIMS | 09:00 | A **Less crowded** option that costs a few minutes |
+
+<div align="center">
 
 <table>
   <tr>
@@ -30,23 +90,6 @@
 </table>
 
 </div>
-
----
-
-## Try it
-
-**Live demo:** <https://huggingface.co/spaces/ThatAnacondaGuy/delhi-bus-crowd-planner>
-It is a free static page with precomputed answers for a menu of well-known places and departure times, so it opens instantly and never sleeps. The full planner, where you type any pair of places, runs on your own computer from this repository ([Quick start](#quick-start)).
-
-Five journeys to try first (weekday):
-
-| # | Journey | Leaves | What it shows |
-|---|---|---|---|
-| 1 | ISBT Anand Vihar → Connaught Place | 18:00 | The brief's own example |
-| 2 | Connaught Place → ISBT Anand Vihar | 18:00 | The reverse trip: the same road, a different answer by direction |
-| 3 | Ambedkar Nagar → ITO | 09:00 | A morning trip on the Ambedkar Nagar – ITO corridor |
-| 4 | Chirag Delhi → Shivaji Stadium Terminal | 09:00 | A **Leave later** card: a later bus that is really better |
-| 5 | Ambedkar Nagar → AIIMS | 09:00 | A **Less crowded** option that costs a few minutes |
 
 <p align="center"><img src="docs/assets/app-commuter-cp-to-anand-vihar.png" alt="Commuter screen: Connaught Place to ISBT Anand Vihar on a weekday at 18:00, with a Usually crowded chip, the crowded stretch named, and the one card marked Fastest and least crowded" width="240"><br><sub>Journey 2. The app tells you when it uses a nearby stop for the place you typed, as in the note at the top of the card.</sub></p>
 
@@ -67,7 +110,7 @@ The data behind it is served by `/v1/stops/near`, `/v1/stops/search` and `/v1/st
 ### Also in the app
 
 - **Comfort options** on the planner: *Need a seat*, *Night (women)*, *Less walking*, *Prefer AC*. They re-rank by fewer crowded stretches, shorter walks, fewer changes or a higher AC share. They never promise a seat and make no safety claim; the card says so, and notes that AC fares are usually higher.
-- **Where to?** chips at a stop, a stop list when you type a bus number, and Hindi names for about 40 major hubs in search (the Hindi names are waiting for a native speaker's review).
+- **Where to?** chips at a stop, a stop list when you type a bus number, and Hindi names for about 50 major hubs in search (the Hindi names are waiting for a native speaker's review).
 - **Rider reports.** One tap says "seats", "standing" or "packed" for a route at a stop. They are shown on their own as "Rider reports (not in the model)", never mixed into a level, stored without raw addresses and rate-limited. The demo Space's storage is ephemeral, so reports there do not last.
 - **Population map** on the operator view (the residents-per-bus finding below) and **offline mode**: the last results stay on screen with an "Offline" banner when the network drops.
 - **Hindi** for the server's own notes and "how sure" lines, as well as the screens.
