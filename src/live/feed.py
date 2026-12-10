@@ -2,7 +2,8 @@
 
 One fetch at most every MIN_INTERVAL_S whatever the number of visitors; started lazily by the first request, so
 tests and imports never touch the network. The API key comes from env OTD_API_KEY or the file ~/.otd_key (or
-OTD_KEY_FILE). It is read inside the fetcher only and never stored, logged, returned or put in an exception.
+OTD_KEY_FILE). It is read inside the fetcher only, sent as the x-api-key header (never in the URL), and never stored,
+logged, returned or put in an exception. The feed address can be overridden with env OTD_FEED_URL.
 Plates are replaced by a salted hash (salt random per process, memory only) the moment a message is decoded.
 """
 from __future__ import annotations
@@ -14,7 +15,6 @@ import secrets
 import threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from collections import deque
 from dataclasses import dataclass
@@ -23,9 +23,11 @@ from typing import Callable
 
 from src.live.pb import FeedFormatError, decode
 
-FEED_URL = "https://otd.delhi.gov.in/api/realtime/VehiclePositions.pb"
+# Delhi Open Transit Data on the Transport Stack backend (December 2026). The older otd.delhi.gov.in address answers 401.
+FEED_URL = ("https://dts-backend.transportstack.in/api/dataset/otd/get-file"
+            "?agency=delhi-buses&category=realtime_gtfs&filename=VehiclePositions.pb")
 MIN_INTERVAL_S = 20.0
-TIMEOUT_S = 5.0
+TIMEOUT_S = 10.0
 MAX_BYTES = 8_000_000
 KEEP = 8                        # snapshots kept for the forward check (about 2.5 minutes)
 LIVE_MAX_AGE_S = 60.0           # feed data younger than this is "live"
@@ -63,10 +65,12 @@ def key_available(env: dict | None = None) -> bool:
 
 
 class HttpFetcher:
-    """Callable returning the raw feed bytes. Query-string auth is the only option the server accepts."""
+    """Callable returning the raw feed bytes. The key goes in the x-api-key header, the only option the server accepts."""
 
-    def __init__(self, url: str = FEED_URL, timeout: float = TIMEOUT_S, env: dict | None = None):
-        self._url, self._timeout, self._env = url, timeout, env
+    def __init__(self, url: str | None = None, timeout: float = TIMEOUT_S, env: dict | None = None):
+        e = os.environ if env is None else env
+        self._url = url or (e.get("OTD_FEED_URL") or "").strip() or FEED_URL
+        self._timeout, self._env = timeout, env
 
     def __repr__(self) -> str:
         return "HttpFetcher()"
@@ -76,8 +80,7 @@ class HttpFetcher:
         if key is None:
             raise LiveFeedError("NoKey")
         try:
-            req = urllib.request.Request(self._url + "?" + urllib.parse.urlencode({"key": key}),
-                                         headers={"User-Agent": "delhi-bus-crowd-planner/1"})
+            req = urllib.request.Request(self._url, headers={"User-Agent": "delhi-bus-crowd-planner/1", "x-api-key": key})
             del key
             with urllib.request.urlopen(req, timeout=self._timeout) as r:
                 body = r.read(MAX_BYTES + 1)

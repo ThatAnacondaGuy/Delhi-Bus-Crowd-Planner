@@ -155,10 +155,17 @@ def test_success_path_sends_key_only_in_the_query_and_returns_bytes(monkeypatch)
             return good()
 
     def fake_urlopen(req, timeout=None):
-        seen["url"], seen["timeout"] = req.full_url, timeout
+        seen["url"], seen["timeout"], seen["hdr"] = req.full_url, timeout, req.get_header("X-api-key")
         return Resp()
 
     monkeypatch.setattr(lf.urllib.request, "urlopen", fake_urlopen)
     c = LiveCache(HttpFetcher(env={"OTD_API_KEY": DUMMY_KEY}), now=Clock())
     assert c.refresh() is True
-    assert seen["url"].startswith(lf.FEED_URL + "?key=") and seen["timeout"] == lf.TIMEOUT_S
+    assert seen["url"] == lf.FEED_URL and seen["timeout"] == lf.TIMEOUT_S
+    assert seen["hdr"] == DUMMY_KEY and DUMMY_KEY not in seen["url"]          # key only in the x-api-key header
+
+
+def test_feed_url_can_be_overridden_from_env():
+    f = HttpFetcher(env={"OTD_FEED_URL": " https://example.test/VehiclePositions.pb ", "OTD_API_KEY": DUMMY_KEY})
+    assert f._url == "https://example.test/VehiclePositions.pb"
+    assert HttpFetcher(env={})._url == lf.FEED_URL

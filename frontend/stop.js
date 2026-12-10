@@ -481,7 +481,7 @@
     const isLive = r.source === "live";
     const li = h("li", "srow" + (isLive ? " is-live" : " is-timetable") + (stale ? " is-stale" : ""));
     const etaStr = isLive ? etaText(r.eta, UI.ui.lang) : (r.time || "");
-    const top = h("span", "srow-top", h("span", "route-pill", r.route), h("span", "srow-towards", towardsLine(towardsShort(r.towards))));
+    const top = h("span", "srow-top", h("span", "route-pill", String(r.route).replace(/_/g, " ")), h("span", "srow-towards", towardsLine(towardsShort(r.towards))));
     const eta = h("span", "srow-eta", etaStr || "–");
     if (!isLive && r.time) eta.append(h("small", "srow-tag", tx("ttShort")));
     if (isLive && isReplay(S.data)) eta.append(h("small", "srow-tag srow-tag--replay", tx("replayShort")));
