@@ -656,6 +656,46 @@
   }
   function popFail() { $("pop-map").replaceChildren(h("p", "op-sub", "The map could not be loaded. The corridor map above and the tables still work.")); }
 
+  // ---------------------------------------------------------------- surprising findings (from /v1/findings, `surprises`)
+
+  const SP_WORD = { clear: "Clear difference", weak: "Weak hint", "no effect": "No effect found" };
+  const SP_HELP = {
+    clear: "a large, reliable difference",
+    weak: "a hint, not a claim",
+    "no effect": "no difference we can detect with this sample (not proof there is none)",
+  };
+
+  function spItem(r) {
+    const li = h("li", `sp-item sp-item--${String(r.result || "").replace(/\s+/g, "-")}`);
+    li.append(h("span", "sp-word", SP_WORD[r.result] || String(r.result)));
+    li.append(h("h3", "sp-title", String(r.title || "")));
+    li.append(h("p", "sp-text", String(r.text || "")));
+    const bits = [];
+    if (r.method) bits.push(String(r.method));
+    if (r.caveat) bits.push(String(r.caveat));
+    if (bits.length) li.append(h("p", "op-sub sp-fine", bits.join(" ")));
+    return li;
+  }
+
+  async function loadSurprises() {
+    if (CD.static) return;                                       // the demo has no findings endpoint
+    let doc;
+    try { doc = await getJSON("/v1/findings"); } catch (e) { return; }   // not in this build: the card stays hidden
+    const sp = doc && doc.surprises;
+    const results = sp && Array.isArray(sp.results) ? sp.results : [];
+    if (!results.length) return;
+    const c = sp.counts || {};
+    $("sp-sub").textContent = `${sp.rules || ""} ${c.clear || 0} clear, ${c.weak || 0} weak, ${c["no effect"] || 0} with no effect found.`;
+    $("sp-list").replaceChildren(...results.map(spItem));
+    const credit = Array.isArray(sp.credit) ? sp.credit.join(" ") : "";
+    const ctx = doc.context;
+    const near = ctx && ctx.stretches_checked
+      ? ` Nearby places: ${NUM.format(ctx.stretches_with_any)} of ${NUM.format(ctx.stretches_checked)} stretches have something listed within ${ctx.radius_m} m. This is shown as "Nearby" on each stretch, never as a reason.`
+      : "";
+    $("sp-credit").textContent = `${credit}${near}`.trim();
+    $("sp-card").hidden = false;
+  }
+
   async function loadHealth() {
     try {
       const body = await getJSON("/v1/health");
@@ -687,6 +727,7 @@
     loadTrips();
     loadMap();
     loadPop();
+    loadSurprises();
   }
 
   init();

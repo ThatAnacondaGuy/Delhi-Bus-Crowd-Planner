@@ -286,6 +286,65 @@ def template_numbers(f: dict) -> dict:
     }
 
 
+# ---------------------------------------------------------------- open-data context and surprising findings
+
+def context_summary(processed: Path) -> dict | None:
+    """What stretch_context.json (src/pipeline/context.py) holds, without the per-stretch table."""
+    try:
+        c = json.loads((Path(processed) / "stretch_context.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {k: c[k] for k in ("title", "wording", "credit", "source", "radius_m", "definition", "pois_in_delhi",
+                              "stretches_checked", "stretches_with_any") if k in c}
+
+
+def surprises_block(paths: Paths, processed: Path) -> dict | None:
+    """Fresh rain / festival / nearby-place comparisons when their inputs exist, else the ones already saved."""
+    from . import surprises
+    fresh = surprises.compute(paths)
+    if fresh["results"]:
+        return fresh
+    try:
+        return json.loads((Path(processed) / "findings.json").read_text(encoding="utf-8")).get("surprises")
+    except (OSError, ValueError):
+        return None
+
+
+def surprise_numbers(block: dict | None) -> dict:
+    """Flat numbers the templates quote from the surprising findings; only the ones that exist."""
+    if not block:
+        return {}
+    by = {r["id"]: r for r in block.get("results", [])}
+    out = {"sp_clear": block["counts"]["clear"], "sp_weak": block["counts"]["weak"],
+           "sp_none": block["counts"]["no effect"], "sp_total": len(block.get("results", []))}
+    for key, rid, field in (("sp_rain_riders_pct", "rain_riders", "estimate_pct"),
+                            ("sp_rain_rpb_pct", "rain_rpb", "estimate_pct"),
+                            ("sp_festival_riders_pct", "festival_riders", "estimate_pct"),
+                            ("sp_festival_rpb_pct", "festival_rpb", "estimate_pct"),
+                            ("sp_hospital_gap_pp", "near_hospital", "estimate_pp"),
+                            ("sp_metro_gap_pp", "near_metro", "estimate_pp"),
+                            ("sp_college_gap_pp", "near_college", "estimate_pp")):
+        if rid in by:
+            out[key] = by[rid][field]
+    for key, rid in (("sp_rain_result", "rain_riders"), ("sp_hospital_result", "near_hospital"),
+                     ("sp_metro_result", "near_metro"), ("sp_festival_result", "festival_riders")):
+        if rid in by:
+            out[key] = by[rid]["result"]
+    if "rain_riders" in by:
+        s = by["rain_riders"]["sample"]
+        out.update({"sp_rain_hours": s["rainy_hours"], "sp_rain_days": s["rainy_days"]})
+    return out
+
+
+def context_numbers(ctx: dict | None) -> dict:
+    if not ctx:
+        return {}
+    p = ctx["pois_in_delhi"]
+    return {"osm_stretches_any": ctx["stretches_with_any"], "osm_stretches_checked": ctx["stretches_checked"],
+            "osm_radius_m": ctx["radius_m"], "osm_pois_total": sum(p.values()),
+            **{f"osm_{k}": v for k, v in p.items()}}
+
+
 # ---------------------------------------------------------------- stage
 
 def run(paths: Paths | None = None, tif: Path | None = None, boundary: Path = BOUNDARY) -> dict:
@@ -305,8 +364,13 @@ def run(paths: Paths | None = None, tif: Path | None = None, boundary: Path = BO
     cells, grid = load_cells(tif, load_boundary(boundary))
     cells = cell_supply(cells, canon, passings, rho, classes)
     doc = build(cells, grid, head)
-    doc["template_numbers"] = template_numbers(doc)
     out = Path(paths.processed)
+    ctx, sur = context_summary(out), surprises_block(paths, out)
+    if ctx:
+        doc["context"] = ctx
+    if sur:
+        doc["surprises"] = sur
+    doc["template_numbers"] = template_numbers(doc) | surprise_numbers(sur) | context_numbers(ctx)
     (out / "findings.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     cols = ["cell_id", "lat", "lon", "residents", "edge", "stops_800m", "routes", "scheduled_trips", "ran_trips",
             "residents_per_scheduled_trip", "residents_per_ran_trip", "fallback_share", "status", "nearest_stop"]

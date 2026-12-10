@@ -517,6 +517,283 @@
    "text": "DTC bus-km a day: model 496,158 against 501,000 published, once GPS measured the trips that ran."
   }
  ],
+ "context": {
+  "title": "What OpenStreetMap lists within 400 m of each stretch",
+  "wording": "Nearby places only. This is context, not a cause: the comparison in findings.json finds no clear link between these places and how crowded a stretch is.",
+  "credit": "(c) OpenStreetMap contributors, Open Database Licence 1.0 (ODbL), https://www.openstreetmap.org/copyright",
+  "source": "https://download.openstreetmap.fr/extracts/asia/india/national_capital_territory_of_delhi-latest.osm.pbf",
+  "radius_m": 400,
+  "definition": "Features within 400 m of the line between two consecutive stops. Same-name duplicates are merged. Relations are not read, so counts are a floor. Counts of neighbouring stretches overlap and must not be added.",
+  "pois_in_delhi": {
+   "metro": 217,
+   "rail": 41,
+   "college": 151,
+   "hospital": 652,
+   "market": 221,
+   "office": 1763,
+   "school": 1106
+  },
+  "stretches_checked": 15119,
+  "stretches_with_any": 12080
+ },
+ "surprises": {
+  "title": "Surprising findings: what goes with more crowding, and what does not",
+  "rules": "clear = a large, reliable difference; weak = a hint, not a claim; no effect = no difference we can detect with this sample (not proof of none). None of these says why.",
+  "credit": [
+   "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com/ (ERA5 reanalysis, hourly precipitation).",
+   "(c) OpenStreetMap contributors, ODbL."
+  ],
+  "results": [
+   {
+    "id": "rain_riders",
+    "group": "rain",
+    "title": "Rain and app riders",
+    "result": "weak",
+    "estimate_pct": -5.3,
+    "ci_low_pct": -8.0,
+    "ci_high_pct": 4.0,
+    "sample": {
+     "rainy_hours": 21,
+     "rainy_days": 4,
+     "dry_hours": 241
+    },
+    "text": "In the 21 weekday hours with at least 1 mm of rain (on 4 days), app riders were -5% against dry weekday hours at the same time of day (95% range -8% to +4%): a weak hint.",
+    "method": "Each rainy hour against the average dry hour at the same time of day; range by resampling days.",
+    "caveat": "App tickets only (about 2.3% of riders); few rainy days; one weather point for all of Delhi; no control for day of week. Bus counts are buses with an app ticket that hour."
+   },
+   {
+    "id": "rain_rpb",
+    "group": "rain",
+    "title": "Rain and app riders per bus",
+    "result": "no effect",
+    "estimate_pct": 0.3,
+    "ci_low_pct": -2.3,
+    "ci_high_pct": 3.8,
+    "sample": {
+     "rainy_hours": 21,
+     "rainy_days": 4,
+     "dry_hours": 241
+    },
+    "text": "In the 21 weekday hours with at least 1 mm of rain (on 4 days), app riders per bus were +0% against dry weekday hours at the same time of day (95% range -2% to +4%): no effect we can detect.",
+    "method": "Each rainy hour against the average dry hour at the same time of day; range by resampling days.",
+    "caveat": "App tickets only (about 2.3% of riders); few rainy days; one weather point for all of Delhi; no control for day of week. Bus counts are buses with an app ticket that hour."
+   },
+   {
+    "id": "festival_riders",
+    "group": "festival",
+    "title": "Festival and holiday days and app riders",
+    "result": "clear",
+    "estimate_pct": -50.9,
+    "ci_low_pct": null,
+    "ci_high_pct": null,
+    "sample": {
+     "days": 2,
+     "ordinary_days": 11,
+     "days_listed": [
+      "2026-10-02",
+      "2026-10-20"
+     ]
+    },
+    "text": "Festival and holiday days (2 Oct (Gandhi Jayanti, public holiday), 20 Oct (Dussehra)) had app riders -51% against 11 ordinary dry weekdays (06:00-18:59); every one of these days lay outside the range of the ordinary weekdays: a clear difference.",
+    "method": "Mean of the listed days against the mean of ordinary dry weekdays; no interval (too few days).",
+    "caveat": "App tickets only; two days; the calendar lists only these two festival days, while Navratri and other days were not marked. Not a cause."
+   },
+   {
+    "id": "festival_rpb",
+    "group": "festival",
+    "title": "Festival and holiday days and app riders per bus",
+    "result": "clear",
+    "estimate_pct": -22.4,
+    "ci_low_pct": null,
+    "ci_high_pct": null,
+    "sample": {
+     "days": 2,
+     "ordinary_days": 11,
+     "days_listed": [
+      "2026-10-02",
+      "2026-10-20"
+     ]
+    },
+    "text": "Festival and holiday days (2 Oct (Gandhi Jayanti, public holiday), 20 Oct (Dussehra)) had app riders per bus -22% against 11 ordinary dry weekdays (06:00-18:59); every one of these days lay outside the range of the ordinary weekdays: a clear difference.",
+    "method": "Mean of the listed days against the mean of ordinary dry weekdays; no interval (too few days).",
+    "caveat": "App tickets only; two days; the calendar lists only these two festival days, while Navratri and other days were not marked. Not a cause."
+   },
+   {
+    "id": "heavy_rain_riders",
+    "group": "heavy_rain",
+    "title": "Heavy-rain days and app riders",
+    "result": "no effect",
+    "estimate_pct": -2.8,
+    "ci_low_pct": null,
+    "ci_high_pct": null,
+    "sample": {
+     "days": 3,
+     "ordinary_days": 11,
+     "days_listed": [
+      "2026-10-15",
+      "2026-10-29",
+      "2026-10-30"
+     ]
+    },
+    "text": "Heavy-rain days (15 Oct (19 mm), 29 Oct (46 mm), 30 Oct (50 mm)) had app riders -3% against 11 ordinary dry weekdays (06:00-18:59); not every one of these days lay outside the range of the ordinary weekdays: no effect we can detect.",
+    "method": "Mean of the listed days against the mean of ordinary dry weekdays; no interval (too few days).",
+    "caveat": "App tickets only; few days. Not a cause."
+   },
+   {
+    "id": "heavy_rain_rpb",
+    "group": "heavy_rain",
+    "title": "Heavy-rain days and app riders per bus",
+    "result": "no effect",
+    "estimate_pct": 1.9,
+    "ci_low_pct": null,
+    "ci_high_pct": null,
+    "sample": {
+     "days": 3,
+     "ordinary_days": 11,
+     "days_listed": [
+      "2026-10-15",
+      "2026-10-29",
+      "2026-10-30"
+     ]
+    },
+    "text": "Heavy-rain days (15 Oct (19 mm), 29 Oct (46 mm), 30 Oct (50 mm)) had app riders per bus +2% against 11 ordinary dry weekdays (06:00-18:59); not every one of these days lay outside the range of the ordinary weekdays: no effect we can detect.",
+    "method": "Mean of the listed days against the mean of ordinary dry weekdays; no interval (too few days).",
+    "caveat": "App tickets only; few days. Not a cause."
+   },
+   {
+    "id": "near_hospital",
+    "group": "nearby_places",
+    "title": "Stretches with a hospital nearby",
+    "result": "weak",
+    "estimate_pp": -1.1,
+    "ci_low_pp": -1.6,
+    "ci_high_pp": -0.7,
+    "sample": {
+     "stretches_with": 5357,
+     "stretches_without": 6308,
+     "stretch_windows_with": 244691,
+     "stretch_windows_without": 230648
+    },
+    "text": "Weekday peak hours: 13.8% of rated stretch-windows are crowded where a hospital is within 400 m (5,357 stretches), against 14.9% without (6,308 stretches): a gap of -1.1 points (95% range -1.6 to -0.7), a weak hint, and if anything in the other direction (fewer crowded, not more).",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_metro",
+    "group": "nearby_places",
+    "title": "Stretches with a metro station nearby",
+    "result": "weak",
+    "estimate_pp": -1.8,
+    "ci_low_pp": -2.3,
+    "ci_high_pp": -1.3,
+    "sample": {
+     "stretches_with": 4058,
+     "stretches_without": 7607,
+     "stretch_windows_with": 216981,
+     "stretch_windows_without": 258358
+    },
+    "text": "Weekday peak hours: 13.4% of rated stretch-windows are crowded where a metro station is within 400 m (4,058 stretches), against 15.2% without (7,607 stretches): a gap of -1.8 points (95% range -2.3 to -1.3), a weak hint, and if anything in the other direction (fewer crowded, not more).",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_college",
+    "group": "nearby_places",
+    "title": "Stretches with a college or university nearby",
+    "result": "no effect",
+    "estimate_pp": -0.1,
+    "ci_low_pp": -0.7,
+    "ci_high_pp": 0.6,
+    "sample": {
+     "stretches_with": 2162,
+     "stretches_without": 9503,
+     "stretch_windows_with": 97952,
+     "stretch_windows_without": 377387
+    },
+    "text": "Weekday peak hours: 14.3% of rated stretch-windows are crowded where a college or university is within 400 m (2,162 stretches), against 14.4% without (9,503 stretches): a gap of -0.1 points (95% range -0.7 to +0.6), no effect we can detect.",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_market",
+    "group": "nearby_places",
+    "title": "Stretches with a market or mall nearby",
+    "result": "weak",
+    "estimate_pp": -1.0,
+    "ci_low_pp": -1.5,
+    "ci_high_pp": -0.4,
+    "sample": {
+     "stretches_with": 2508,
+     "stretches_without": 9157,
+     "stretch_windows_with": 119550,
+     "stretch_windows_without": 355789
+    },
+    "text": "Weekday peak hours: 13.6% of rated stretch-windows are crowded where a market or mall is within 400 m (2,508 stretches), against 14.6% without (9,157 stretches): a gap of -1.0 points (95% range -1.5 to -0.4), a weak hint, and if anything in the other direction (fewer crowded, not more).",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_rail",
+    "group": "nearby_places",
+    "title": "Stretches with a railway station nearby",
+    "result": "no effect",
+    "estimate_pp": -0.5,
+    "ci_low_pp": -1.6,
+    "ci_high_pp": 0.7,
+    "sample": {
+     "stretches_with": 535,
+     "stretches_without": 11130,
+     "stretch_windows_with": 25518,
+     "stretch_windows_without": 449821
+    },
+    "text": "Weekday peak hours: 13.9% of rated stretch-windows are crowded where a railway station is within 400 m (535 stretches), against 14.4% without (11,130 stretches): a gap of -0.5 points (95% range -1.6 to +0.7), no effect we can detect.",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_office",
+    "group": "nearby_places",
+    "title": "Stretches with an office nearby",
+    "result": "no effect",
+    "estimate_pp": -0.4,
+    "ci_low_pp": -0.9,
+    "ci_high_pp": 0.1,
+    "sample": {
+     "stretches_with": 5869,
+     "stretches_without": 5796,
+     "stretch_windows_with": 273956,
+     "stretch_windows_without": 201383
+    },
+    "text": "Weekday peak hours: 14.2% of rated stretch-windows are crowded where an office is within 400 m (5,869 stretches), against 14.6% without (5,796 stretches): a gap of -0.4 points (95% range -0.9 to +0.1), no effect we can detect.",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   },
+   {
+    "id": "near_school",
+    "group": "nearby_places",
+    "title": "Stretches with a school nearby",
+    "result": "weak",
+    "estimate_pp": -0.7,
+    "ci_low_pp": -1.2,
+    "ci_high_pp": -0.2,
+    "sample": {
+     "stretches_with": 6308,
+     "stretches_without": 5357,
+     "stretch_windows_with": 271770,
+     "stretch_windows_without": 203569
+    },
+    "text": "Weekday peak hours: 14.1% of rated stretch-windows are crowded where a school is within 400 m (6,308 stretches), against 14.8% without (5,357 stretches): a gap of -0.7 points (95% range -1.2 to -0.2), a weak hint, and if anything in the other direction (fewer crowded, not more).",
+    "method": "Share of rated peak-hour stretch-windows rated crowded, with against without; range by resampling stretches.",
+    "caveat": "OpenStreetMap lists are uneven; no adjustment for route, time of day or stop spacing; nearby is not a cause."
+   }
+  ],
+  "notes": [],
+  "counts": {
+   "clear": 2,
+   "weak": 5,
+   "no effect": 6
+  }
+ },
  "template_numbers": {
   "wp_residents": 19771808,
   "wp_populated_cells": 1969,
@@ -539,6 +816,34 @@
   "wp_low_near": "ITO AGCR / ITO",
   "wp_low_per_bus": 1.2,
   "supply_share_low": 43,
-  "supply_share_high": 44
+  "supply_share_high": 44,
+  "sp_clear": 2,
+  "sp_weak": 5,
+  "sp_none": 6,
+  "sp_total": 13,
+  "sp_rain_riders_pct": -5.3,
+  "sp_rain_rpb_pct": 0.3,
+  "sp_festival_riders_pct": -50.9,
+  "sp_festival_rpb_pct": -22.4,
+  "sp_hospital_gap_pp": -1.1,
+  "sp_metro_gap_pp": -1.8,
+  "sp_college_gap_pp": -0.1,
+  "sp_rain_result": "weak",
+  "sp_hospital_result": "weak",
+  "sp_metro_result": "weak",
+  "sp_festival_result": "clear",
+  "sp_rain_hours": 21,
+  "sp_rain_days": 4,
+  "osm_stretches_any": 12080,
+  "osm_stretches_checked": 15119,
+  "osm_radius_m": 400,
+  "osm_pois_total": 4151,
+  "osm_metro": 217,
+  "osm_rail": 41,
+  "osm_college": 151,
+  "osm_hospital": 652,
+  "osm_market": 221,
+  "osm_office": 1763,
+  "osm_school": 1106
  }
 }

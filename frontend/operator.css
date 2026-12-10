@@ -121,3 +121,16 @@ body.op { font-size: 15px; }
 @media (max-width: 700px) { .pop-map { height: 320px; } }
 
 .legend.pop-legend > .pop-key::before { content: none; }
+
+/* ---------- surprising findings: the verdict is a word, never a crowding colour ---------- */
+.op-surprise { margin-top: 16px; }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sp-item { border: 2px solid #8a7a66; border-radius: 12px; padding: 12px 14px; background: var(--surface, #fff); }
+.sp-item--clear { border-style: solid; border-color: var(--maroon, #8C1515); }
+.sp-item--weak { border-style: dashed; }
+.sp-item--no-effect { border-style: dotted; }
+.sp-word { display: inline-block; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; padding: 2px 10px; border: 2px solid currentColor; border-radius: 16px; margin-bottom: 6px; }
+.sp-title { margin: 0 0 4px; font-size: 18px; }
+.sp-text { margin: 0 0 6px; }
+.sp-fine { margin: 0; font-size: 14px; }
+.sp-credit { margin-bottom: 0; }

@@ -162,3 +162,11 @@ def test_stretch_sheet_shows_nearby_text_as_text_with_the_osm_credit():
     js = (_FRONT / "app.js").read_text(encoding="utf-8")
     assert "stretch-near" in js and "r.why_hi" in js and "OpenStreetMap contributors (ODbL)" in js
     assert "innerHTML" not in js
+
+
+def test_the_context_file_is_bundled_and_passes_the_audit(tmp_path):
+    from deploy import package_bundle
+    assert context.FILE_NAME in package_bundle.ALLOWED
+    (tmp_path / "stretch_context.json").write_text(json.dumps({"stretches": {"1>2": [0, 0, 0, 2, 0, 0, 0]},
+                                                               "credit": context.LICENCE}))
+    assert package_bundle.audit(tmp_path) == []

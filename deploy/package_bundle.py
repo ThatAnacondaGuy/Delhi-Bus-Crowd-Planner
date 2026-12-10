@@ -8,6 +8,8 @@ per-vehicle GPS work files) can never reach the Space. `audit` re-checks any fol
 the allow-list and no table may carry a vehicle, registration, ticket id or timestamp column.
 findings.json (read by /v1/findings) is a set of headline numbers and 1 km grid-cell aggregates; findings_cells.csv
 (read by /v1/findings/cells, under MAX_AGGREGATE_BYTES) is the same cells as a table, one row per WorldPop 1 km cell.
+stretch_context.json (read by the planner and At my stop for the "Nearby" text) holds counts of OpenStreetMap places per
+stretch, no coordinates.
 arrival_accuracy.json (the backtest result) is not bundled: it is quoted in the technical note. Replay GPS days are
 never bundled: the Space has no recorded buses, and live arrivals need the OTD_API_KEY Space secret.
 Build the bundle outside the repository (it is large and must never be committed).
@@ -28,7 +30,8 @@ from src.pipeline.paths import REPO, Paths
 
 TOP_LEVEL = ("stretch_crowding.parquet", "corridor_values.parquet", "corridor_geometry.geojson",
              "operator_trips.parquet", "route_hour_summary.csv", "coverage.csv", "validation_report.json",
-             "validation_report.md", "data_quality.md", "findings.json", "findings_cells.csv", "manifest.json")
+             "validation_report.md", "data_quality.md", "findings.json", "findings_cells.csv", "stretch_context.json",
+             "manifest.json")
 PLANNER = tuple(f"planner/{t}.parquet" for t in PLANNER_TABLES)
 ALLOWED = frozenset(TOP_LEVEL + PLANNER)
 # Without these the API cannot start (Planner.load, /v1/health); the rest are copied when present.
