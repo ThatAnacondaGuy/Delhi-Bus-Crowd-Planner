@@ -104,7 +104,7 @@ class Arch:
         self.at(0)
         self.box(130, 34, 250, 68, "ONDC app tickets", ["where each rider boarded and got off,", "the bus type, the time"], c["inputs"])
         self.box(410, 34, 250, 68, "GTFS timetable", ["routes, stops, scheduled trips,", "the shape of every route"], c["inputs"], delay=self.at())
-        self.box(690, 34, 250, 68, "GPS feed", ["where buses really were,", "so we know which trips ran"], c["inputs"], delay=self.at())
+        self.box(690, 34, 250, 68, "Bus GPS", ["October: which trips really ran;", "live (or replayed): arrival times"], c["inputs"], delay=self.at())
 
         a_y, a_h = 154, 52
         axs = [130, 340, 550, 760]
@@ -169,9 +169,9 @@ class Arch:
         self.arrow("M535 598 V640", delay=self.at())
         self.arrow("M815 598 V640", delay=self.at())
         self.at(28)
-        self.box(130, 642, 250, 58, "Commuter screen", ["phone first, English and Hindi"], c["screens"])
-        self.box(410, 642, 250, 58, "Operator view", ["extra-trip ranking, corridor map"], c["screens"], delay=self.at())
-        self.box(690, 642, 250, 58, "Live demo", ["static Space: precomputed answers"], c["screens"], delay=self.at())
+        self.box(130, 642, 250, 58, "Rider app", ["At my stop, plan a trip; Hindi first"], c["screens"])
+        self.box(410, 642, 250, 58, "Operator view", ["extra trips, maps, findings"], c["screens"], delay=self.at())
+        self.box(690, 642, 250, 58, "Live demo", ["Hugging Face Space: the full app"], c["screens"], delay=self.at())
 
         cycle = round((self.max_clock + 3) * self.STEP + self.PAUSE, 1)
         css = self.css(cycle)
@@ -179,8 +179,8 @@ class Arch:
                 f'<path d="M1 1 L9 5 L1 9 z" fill="{c["arrow"]}"/></marker></defs>')
         head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
                 f'aria-labelledby="t d"><title id="t">System architecture</title>'
-                f'<desc id="d">Tickets, timetable and GPS feed go through an eight-stage pipeline into crowding tables, a validation '
-                f'report and documents; a planner and API serve the commuter screen, the operator view and the live demo.</desc>')
+                f'<desc id="d">Tickets, timetable and bus GPS go through an eight-stage pipeline into crowding tables, a validation '
+                f'report and documents; a planner and API serve the rider app, the operator view and the live demo.</desc>')
         return head + f"<style>{css}</style>" + defs + f'<rect width="{W}" height="{H}" rx="14" fill="{c["bg"]}" stroke="{c["edge"]}"/>' + "".join(P) + "</svg>\n"
 
     def css(self, cycle: float) -> str:
