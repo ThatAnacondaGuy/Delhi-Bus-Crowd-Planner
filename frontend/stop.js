@@ -78,6 +78,7 @@
     replayGroup: { en: "Replay", hi: "रीप्ले" },
     replayShort: { en: "replay", hi: "रीप्ले" },
     replayNote: { en: "Not live: these buses were recorded on that day, at this time of day.", hi: "लाइव नहीं: ये बसें उसी दिन, इसी समय पर रिकॉर्ड की गई थीं।" },
+    osmCredit: { en: "Nearby places: © OpenStreetMap contributors (ODbL). Places that are close by, not the reason for the crowd.", hi: "आसपास की जगहें: © OpenStreetMap योगदानकर्ता (ODbL)। ये पास की जगहें हैं, भीड़ की वजह नहीं।" },
     replayCredit: { en: "Recorded positions: Delhi Open Transit Data", hi: "रिकॉर्ड की गई लोकेशन: Delhi Open Transit Data" },
     offlineLive: { en: "Live feed is off. Showing the timetable.", hi: "लाइव फ़ीड बंद है। समय-सारणी दिख रही है।" },
     demoOnly: {
@@ -715,8 +716,10 @@
     where.hidden = true;
     const planWrap = h("div", "plan-link-wrap");
     const credit = h("p", "credit");
-    wrap.append(head, banner, filterBox, list, where, notes, caveat, planWrap, credit);
-    ui = { wrap, name, towards, btns, banner, notes, fInput, filterBox, list, where, caveat, planWrap, credit };
+    const osmCredit = h("p", "credit credit--osm");      // only while a row shows "Nearby: ..." (OpenStreetMap, ODbL)
+    osmCredit.hidden = true;
+    wrap.append(head, banner, filterBox, list, where, notes, caveat, planWrap, credit, osmCredit);
+    ui = { wrap, name, towards, btns, banner, notes, fInput, filterBox, list, where, caveat, planWrap, credit, osmCredit };
     return wrap;
   }
 
@@ -744,7 +747,7 @@
         : S.error === "notfound" ? notice(tx("notFound")) : notice(tx("loading")));
       ui.banner.hidden = true;
       ui.filterBox.hidden = true;
-      ui.caveat.hidden = ui.planWrap.hidden = ui.credit.hidden = true;
+      ui.caveat.hidden = ui.planWrap.hidden = ui.credit.hidden = ui.osmCredit.hidden = true;
       return;
     }
     ui.filterBox.hidden = false;
@@ -802,6 +805,8 @@
     const credited = (d.notes || []).some((n) => /open transit data/i.test(n));
     ui.credit.hidden = credited || !all.some((r) => r.source === "live");
     ui.credit.textContent = ui.credit.hidden ? "" : tx(isReplay(d) ? "replayCredit" : "liveCredit");
+    ui.osmCredit.hidden = !all.some((r) => r.why || r.why_hi);
+    ui.osmCredit.textContent = ui.osmCredit.hidden ? "" : tx("osmCredit");
     paintPlanLink(stop.name);
   }
 

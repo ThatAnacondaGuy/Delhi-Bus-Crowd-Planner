@@ -713,3 +713,11 @@ def test_service_worker_is_served_from_the_root_with_a_root_scope(client):
 def test_static_demo_has_no_comfort_chips_or_service_worker():
     assert "CD.static || !state.q" in text("app.js")                         # chips hidden in the static demo
     assert "window.CROWD_STATIC" in text("common.js")                        # the demo never registers a worker
+
+
+def test_stop_screen_credits_openstreetmap_where_nearby_places_show():
+    """'Nearby: ...' on a stop row comes from OpenStreetMap: the screen carries the ODbL credit and the 'not the reason' line."""
+    js = text("stop.js")
+    assert "OpenStreetMap contributors (ODbL)" in js and "not the reason for the crowd" in js
+    assert "OpenStreetMap योगदानकर्ता (ODbL)" in js
+    assert re.search(r"osmCredit\.hidden\s*=\s*!all\.some\(\(r\) => r\.why \|\| r\.why_hi\)", js)
