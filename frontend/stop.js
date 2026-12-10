@@ -494,6 +494,8 @@
     if (r.level === "no_data" || r.evidence === "none") more.append(h("p", "", UI.pick(UI.NO_RECORD)));
     const sure = UI.pickStr(r.how_sure, r.how_sure_hi, UI.ui.lang);
     if (sure) more.append(h("p", "", h("b", "", `${tx("howSure")}: `), sure));
+    const near = UI.pickStr(r.why, r.why_hi, UI.ui.lang);       // "Nearby: ..." from OpenStreetMap for the stretch the level is about
+    if (near) more.append(h("p", "srow-near", near));
     const stops = (r.next_stops || []).slice(0, 10);
     if (stops.length) more.append(h("p", "", h("b", "", `${tx("nextStops")}: `), stops.join(" › ")));
     if (!more.childNodes.length) more.append(h("p", "", towardsLine(towardsShort(r.towards))));

@@ -170,3 +170,8 @@ def test_the_context_file_is_bundled_and_passes_the_audit(tmp_path):
     (tmp_path / "stretch_context.json").write_text(json.dumps({"stretches": {"1>2": [0, 0, 0, 2, 0, 0, 0]},
                                                                "credit": context.LICENCE}))
     assert package_bundle.audit(tmp_path) == []
+
+
+def test_stop_row_shows_the_nearby_text_as_text():
+    js = (_FRONT / "stop.js").read_text(encoding="utf-8")
+    assert "r.why_hi" in js and "srow-near" in js and "innerHTML" not in js
