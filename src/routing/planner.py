@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from src.pipeline.config import BUS_SPECS, MIN_DAILY_TRIPS, PLACE_RADIUS_M, WINDOWS
 from src.routing.evidence_mask import is_firm_ok, is_masked
@@ -25,6 +26,8 @@ from src.pipeline.loads import _level_v, evidence as _evidence, level as _level
 from src.pipeline.network import Clock
 
 # ---------------------------------------------------------------- constants
+
+HUBS_HI_FILE = Path(__file__).resolve().parents[1] / "pipeline" / "hubs_hi.yaml"      # hub -> Devanagari names
 
 WALK_MPS = 1.2                  # walking speed
 ACCESS_M = 400.0                # walk from the typed place to the first stop, and from the last stop to the place
@@ -93,9 +96,22 @@ def compute_bus_fare(dist_km: float, is_ac: bool) -> int:
     return 5 if dist_km <= 4.0 else 10 if dist_km <= 10.0 else 15
 
 
+# Devanagari is kept in a normalised name so Hindi place and stop search works. Spellings people mix up are folded
+# together: the nukta is dropped, chandrabindu = anusvara, short = long i / u, and a nasal + virama before a stop
+# consonant = anusvara (आनन्द = आनंद). The fold is applied to the typed text and to the stored names alike.
+_DEV_FOLD = str.maketrans({"\u093c": None, "\u200c": None, "\u200d": None, "\u0901": "\u0902", "\u0949": "\u093e",
+                           "\u0945": "\u0947", "\u0940": "\u093f", "\u0942": "\u0941", "\u0908": "\u0907",
+                           "\u090a": "\u0909"})
+_DEV_NASAL = re.compile("[\u0919\u091e\u0923\u0928\u092e]\u094d(?=[\u0915-\u0918\u091a-\u091d\u091f-\u0922\u0924-\u0927\u092a-\u092d])")
+
+
 def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+    s = str(s or "")
+    if s.isascii():
+        return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if c.isascii() or "\u0900" <= c <= "\u0963")
+    s = _DEV_NASAL.sub("\u0902", s.translate(_DEV_FOLD))
+    return re.sub(r"[^a-z0-9\u0900-\u0963]+", " ", s.lower()).strip()
 
 
 def _r(x: float) -> int:
@@ -360,6 +376,40 @@ class Planner:
         self.uniq_names = list(uniq)
         self.hub_names = sorted({self.place_name[p] for p in self.alias.values()},
                                 key=lambda n: -max(self.place_routes[p] for p, nm in self.place_name.items() if nm == n))
+        self._load_hubs_hi()
+
+    def _load_hubs_hi(self, f: Path | None = None) -> None:
+        """Devanagari names of the major hubs (hubs_hi.yaml) join the place search: an exact Hindi name is an alias,
+        and each name is also a searchable name, so a word or a word start works. Search only; no model output."""
+        self.hub_hi, self.hub_key = {}, {}          # pid -> Devanagari names (first = the one shown) / English hub name
+        try:
+            spec = yaml.safe_load(Path(f or HUBS_HI_FILE).read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            return
+        found = {}
+        for hub, s in spec.items():
+            pid = self.alias.get(_norm(hub))
+            for m in ([] if pid is not None else (s.get("match") or [hub])):
+                row = next((r for r in self._rank_places(m) if r[0] <= 1), None)
+                if row is not None:
+                    pid = row[4]
+                    break
+            if pid is None:
+                continue
+            names = [str(x) for x in s.get("hi") or [] if _norm(x)]
+            if pid in found:                       # two hubs on one place (a terminal known by two names): keep both
+                found[pid][1].extend(n for n in names if n not in found[pid][1])
+            else:
+                found[pid] = (str(hub), names)
+        for pid, (hub, names) in found.items():
+            self.hub_hi[pid], self.hub_key[pid] = names, hub
+            for n in names:
+                k = _norm(n)
+                self.alias.setdefault(k, pid)
+                self.alias_c.setdefault(k.replace(" ", ""), pid)
+                self.name_idx.append((k, k.replace(" ", ""), tuple(k.split()), pid))
+                if k not in self.uniq_names:
+                    self.uniq_names.append(k)
 
     def _load_crowding(self, f: Path) -> None:
         cols = ["route_id", "seq", "day_type", "window_start_min", "people_low", "people_mid", "people_high", "flags",
@@ -533,8 +583,11 @@ class Planner:
         out = []
         for tier, _e, _r2, name, pid in self._rank_places(q)[: max(0, int(limit))]:
             st = self.place_stops[pid]
-            out.append({"id": f"place:{pid}", "name": name, "lat": float(np.mean(self.stop_lat[st])),
-                        "lon": float(np.mean(self.stop_lon[st])), "routes": self._routes_at(pid), "match": names[tier]})
+            row = {"id": f"place:{pid}", "name": name, "lat": float(np.mean(self.stop_lat[st])),
+                   "lon": float(np.mean(self.stop_lon[st])), "routes": self._routes_at(pid), "match": names[tier]}
+            if self.hub_hi.get(pid):
+                row["name_hi"] = self.hub_hi[pid][0]
+            out.append(row)
         return out
 
     def _resolve(self, ref: str, notes: list[str]) -> _Place:

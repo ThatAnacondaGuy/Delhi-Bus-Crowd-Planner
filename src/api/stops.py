@@ -1,4 +1,5 @@
-"""At my stop: nearest stops, stop search and the next buses at one stop (router included by create_app)."""
+"""At my stop: nearest stops, stop search, the next buses at one stop, where a stop leads and a route's stop list
+(router included by create_app)."""
 from __future__ import annotations
 
 import os
@@ -6,6 +7,7 @@ import threading
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.live.feed import LiveCache
@@ -81,6 +83,28 @@ def stop_next(request: Request, stop_id: Annotated[str, Path(pattern=r"^[A-Za-z0
         return service(request).next(stop_id, q.route, q.at, q.day)
     except StopNotFound as e:
         raise HTTPException(404, str(e.args[0]))
+
+
+@router.get("/v1/stops/{stop_id}/where-to")
+def stop_where_to(request: Request, stop_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_.\-]{1,40}$")],
+                  limit: Annotated[int, Query(ge=1, le=12)] = 6):
+    """Hubs reachable from this stop on one bus (the routes that board here), for the "Where to?" chips."""
+    svc = service(request)
+    got = svc.index.where_to(stop_id, limit)
+    if got is None:
+        raise HTTPException(404, f"Unknown stop {stop_id}")
+    return {"data_version": svc.p.version, "stop_id": stop_id, "destinations": got}
+
+
+@router.get("/v1/routes/{route}/stops")
+def route_stops(request: Request, route: Annotated[str, Path(pattern=r"^[A-Za-z0-9_.\-+() ]{1,24}$")]):
+    """The stops of a bus number in running order, one entry per direction (UP and DOWN do not have to be typed)."""
+    svc = service(request)
+    got = svc.index.route_stops(route)
+    if got is None:
+        return JSONResponse({"detail": f"No bus route {route.strip()} found",
+                             "similar": svc.index.similar_routes(route)}, status_code=404)
+    return {"data_version": svc.p.version, **got}
 
 
 def install(app: FastAPI) -> None:

@@ -19,8 +19,16 @@ GROUP_RADIUS_M = 100.0
 NEAR_MAX_M = 2000.0
 SEARCH_LIMIT = 8
 MAX_EXTRA_WORDS = 3
+WHERE_TO_LIMIT = 6              # "Where to?" chips on the stop screen
+WHERE_TO_MIN_M = 500.0          # a hub this close is a walk, not a bus ride (planner WALK_ONLY_M)
+SIMILAR_LIMIT = 12
 
 _BASE = re.compile(r"^[A-Za-z\-]*\d+")
+
+
+def route_key(short: str) -> str:
+    """A route number without spaces and without the UP/DOWN direction: '543 a up' -> '543A'."""
+    return re.sub(r"(UP|DOWN)$", "", re.sub(r"\s+", "", str(short).upper()))
 
 
 def route_base(short: str) -> str:
@@ -38,6 +46,7 @@ class Group:
     stops: list[int]                                     # planner stop indices, busiest side first
     sides: list[dict] = field(default_factory=list)
     n_routes: int = 0
+    name_hi: str | None = None                           # Devanagari name, only for a hub the stop is named after
 
 
 class StopIndex:
@@ -57,7 +66,20 @@ class StopIndex:
         self._s_idx = np.array(sorted(self.group_of), dtype=np.int64)
         self._s_grp = np.array([self.groups.index(self.group_of[i]) for i in self._s_idx], dtype=np.int64) \
             if len(self._s_idx) else np.zeros(0, dtype=np.int64)
+        self._hub_of_stop: dict[int, int] = {}                 # planner stop -> the hub place it belongs to
+        for pid in getattr(planner, "hub_key", {}):
+            for s in planner.place_stops.get(pid, ()):
+                self._hub_of_stop.setdefault(s, pid)
         self._names = self._name_index()
+        self._by_key: dict[str, list[int]] = {}                # route number (no UP/DOWN) -> directions, by name
+        for ri in range(planner.n_routes):
+            if any(planner._allowed(ri, d) for d in DAYS):
+                self._by_key.setdefault(route_key(planner.r_short[ri]), []).append(ri)
+        for lst in self._by_key.values():
+            lst.sort(key=lambda ri: (planner.r_short[ri], ri))
+        self._keys_of_base: dict[str, list[str]] = {}
+        for k in self._by_key:
+            self._keys_of_base.setdefault(route_base(k), []).append(k)
 
     # ------------------------------------------------------------ build
 
@@ -94,8 +116,18 @@ class StopIndex:
 
     def _name_index(self) -> list[tuple[str, str, tuple, int]]:
         out = []
+        hub_hi = getattr(self.p, "hub_hi", {})
         for gi, g in enumerate(self.groups):
-            for part in {g.name, *g.name.split("/")}:
+            parts = {g.name, *g.name.split("/")}
+            own = {_norm(x) for x in parts}
+            for pid in {self._hub_of_stop[m] for m in g.stops if m in self._hub_of_stop}:
+                # a stop in a hub is also found by the hub's Devanagari names; it shows the Hindi name only when the
+                # stop is called what the hub is called ("Nehru Place" at Nehru Place, not "Nehru Place Flyover")
+                names = hub_hi.get(pid) or []
+                parts.update(names)
+                if names and own & {_norm(self.p.place_name[pid]), _norm(self.p.hub_key.get(pid, ""))}:
+                    g.name_hi = names[0]
+            for part in parts:
                 n = _norm(part)
                 if n:
                     out.append((n, n.replace(" ", ""), tuple(n.split()), gi))
@@ -105,8 +137,11 @@ class StopIndex:
 
     @staticmethod
     def _json(g: Group, dist: float | None) -> dict:
-        return {"group_id": g.id, "name": g.name, "lat": round(g.lat, 6), "lon": round(g.lon, 6),
-                "distance_m": None if dist is None else int(round(dist)), "sides": g.sides}
+        out = {"group_id": g.id, "name": g.name, "lat": round(g.lat, 6), "lon": round(g.lon, 6),
+               "distance_m": None if dist is None else int(round(dist)), "sides": g.sides}
+        if g.name_hi:
+            out["name_hi"] = g.name_hi
+        return out
 
     def near(self, lat: float, lon: float, limit: int = 3) -> list[dict]:
         if not len(self._s_idx):
@@ -153,3 +188,62 @@ class StopIndex:
                         put(gi, 4, int(round((1 - difflib.SequenceMatcher(None, qn, nm).ratio()) * 100)))
         rows = sorted(((t, e, -self.groups[gi].n_routes, self.groups[gi].name, gi) for gi, (t, e) in best.items()))
         return [self._json(self.groups[r[4]], None) for r in rows[: max(0, int(limit))]]
+
+    # ------------------------------------------------------------ where to? and a route's stops
+
+    def where_to(self, stop_id: str, limit: int = WHERE_TO_LIMIT) -> list[dict] | None:
+        """Hubs a rider can reach from this stop on one bus: the hubs that the routes boarding here call at later,
+        most routes first. None when the stop is unknown. Hubs within walking distance of the stop are left out."""
+        p = self.p
+        s = p.stop_idx.get(str(stop_id))
+        if s is None:
+            return None
+        here = self._hub_of_stop.get(s)
+        reach: dict[int, set[str]] = {}
+        for ri, pos in self.serve.get(s, ()):
+            seen = set()
+            for t in p.r_stops[ri][pos + 1:]:
+                pid = self._hub_of_stop.get(t)
+                if pid is not None and pid != here and pid not in seen:
+                    seen.add(pid)
+                    reach.setdefault(pid, set()).add(route_key(p.r_short[ri]))
+        out = []
+        for pid, routes in reach.items():
+            st = p.place_stops[pid]
+            if float(np.min(_dist_m(p.stop_lat[s], p.stop_lon[s], p.stop_lat[st], p.stop_lon[st]))) < WHERE_TO_MIN_M:
+                continue
+            names = p.hub_hi.get(pid) or []
+            row = {"id": f"place:{pid}", "name": p.hub_key[pid], "n_routes": len(routes), "routes": sorted(routes)[:4]}
+            if names:
+                row["name_hi"] = names[0]
+            out.append((-len(routes), -p.place_routes.get(pid, 0), p.hub_key[pid], row))
+        out.sort(key=lambda x: x[:3])
+        return [r for *_k, r in out[: max(0, int(limit))]]
+
+    def route_stops(self, q: str) -> dict | None:
+        """The stops of a bus number, one entry per direction, in running order. `q` is what a rider types: '578',
+        '578up', '543 a'. Without UP or DOWN both directions come back. None when no route has that number."""
+        p = self.p
+        raw = re.sub(r"\s+", "", str(q)).upper()
+        if not raw:
+            return None
+        key = route_key(raw)
+        ris = self._by_key.get(key, [])
+        if raw != key:                                             # '578UP': only that direction
+            ris = [ri for ri in ris if re.sub(r"\s+", "", p.r_short[ri]).upper() == raw]
+        if not ris:
+            return None
+        routes = []
+        for ri in ris:
+            stops = p.r_stops[ri]
+            routes.append({
+                "route": p.r_short[ri], "route_id": p.route_ids[ri], "from": p.stop_name[stops[0]],
+                "towards": p.r_last_name[ri], "n_stops": len(stops),
+                "stops": [{"seq": i + 1, "stop_id": p.stop_ids[s], "name": p.stop_name[s],
+                           "can_board": i < len(stops) - 1} for i, s in enumerate(stops)]})
+        return {"route": key, "routes": routes, "similar": self.similar_routes(key)}
+
+    def similar_routes(self, q: str) -> list[str]:
+        """Bus numbers that share the typed number's digits (for 'no route 543': 543A ...), best first."""
+        key = route_key(re.sub(r"\s+", "", str(q)))
+        return sorted(k for k in self._keys_of_base.get(route_base(key), []) if k != key)[:SIMILAR_LIMIT]
