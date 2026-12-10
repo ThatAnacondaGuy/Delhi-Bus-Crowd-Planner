@@ -57,7 +57,7 @@ Phase 1 answered one question: *how crowded is this trip, usually?* For the fina
 - **Surprising findings:** 2 of 13 comparisons are clear, 5 weak and 6 show no effect. Festival days had -51% app riders against ordinary weekdays (rated: clear); rainy hours -5% (rated: weak) ([table](#what-open-data-adds-nearby-places-and-findings-that-surprised-us)).
 - **What we tried and did not ship.** After Phase 1 we tried four changes to the crowding model (free riders as a range, borrowing strength from neighbouring hours, a GPS clock correction, night-time trip data) and measured each against the same checks. The changes were small, about a point at most and some of it built into how we measured, and the GPS clock correction made arrival times slightly worse. So the crowding estimates are still the Phase 1 model's; what changed is how we show them (for example the *No crowd seen* label, which promises nothing about seats, and *No data* where tickets are too few).
 
-**When the live feed is down, the app says so.** In December 2026 Delhi's Open Transit Data feed began refusing every request (HTTP 401). The app does not hide it. Run locally, it replays real buses recorded on an October day at the same time of day, and every such row says **Replay**; the hosted demo shows timetable times, labelled **Timetable**. When the feed is back, live arrivals return with no code change.
+**Live arrivals, and what happens when the feed is down.** In December 2026 Delhi's Open Transit Data feed moved to the Transport Stack backend and now takes its key in an `x-api-key` header; the app reads it there (over 5,000 buses were reporting on a weekday evening). The key stays on the server (`OTD_API_KEY` or `~/.otd_key`). If the feed fails, the app says so instead of hiding it: run locally, it replays real buses recorded on an October day at the same time of day, and every such row says **Replay**; where no key is set it shows timetable times, labelled **Timetable**.
 
 **What would make it sharper.** The transport department already holds the numbers this model has to estimate. Every DTC and cluster bus has had a cashless ticket machine since October 2025 ([ETV Bharat](https://www.etvbharat.com/en/!state/dtc-cashless-ticketing-system-now-implemented-on-all-delhi-buses-enn25100503259)), and since 1 October 2026 a woman's free ride counts only when her Pink Saheli card is tapped on that machine ([ThePrint](https://theprint.in/india/pink-ticket-facility-extended-for-women-passengers-in-delhi-till-sep-30/3045807/)). Our tickets are the app share only, which the [hackathon page](https://delhi.transportstack.in/hackathon/) puts at 3-4% of bus tickets. With October totals by route and day from every ticket channel, and Pink Saheli taps by route and hour, the scaling step would become a measurement instead of an assumption.
 
@@ -300,7 +300,7 @@ data/gps_aggregates/  the committed GPS aggregate (trips that ran, by route and 
 tests/           unit, golden-journey and documentation tests
 ```
 
-<sub>README, technical note and proposal are rendered from `*.tmpl.md` templates by the last pipeline stage, so every number in them comes from the run that produced the tables (run `20261210-1933-01149542`, code `749afe8`, finished 2026-12-10 19:33 IST).</sub>
+<sub>README, technical note and proposal are rendered from `*.tmpl.md` templates by the last pipeline stage, so every number in them comes from the run that produced the tables (run `20261210-1958-1c8b213d`, code `d248d21`, finished 2026-12-10 19:58 IST).</sub>
 
 ## Data and credit
 
