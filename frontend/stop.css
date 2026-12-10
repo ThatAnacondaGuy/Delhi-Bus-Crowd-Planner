@@ -109,6 +109,8 @@
   border: 0;
 }
 .srow-top { grid-area: top; display: grid; justify-items: start; gap: 6px; min-width: 0; }
+/* A few live routes carry long service names (e.g. a circular service): cut them before the arrival time. */
+.srow-top .route-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srow-towards { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .srow-eta { grid-area: eta; text-align: right; font-size: 26px; font-weight: 700; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink); }
 .srow-tag { display: block; font-size: 16px; font-weight: 500; color: var(--muted); }
