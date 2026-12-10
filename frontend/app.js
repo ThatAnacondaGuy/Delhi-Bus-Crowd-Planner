@@ -142,7 +142,7 @@
 
   // ---------------------------------------------------------------- state and helpers
 
-  const state = { lang: "en", q: null, data: null, seat: false, profile: "", req: 0, oneIn: null, opener: null, map: null, planStarted: false, view: "home" };
+  const state = { lang: "en", q: null, data: null, seat: false, profile: "", req: 0, oneIn: null, opener: null, map: null, planStarted: false, view: "home", labels: {} };
   const $ = (id) => document.getElementById(id);
   // data.js: the browser's own fetch in API mode, the precomputed files in the static demo
   const CD = window.CrowdData || { static: false, fetch: window.fetch.bind(window) };
@@ -161,6 +161,14 @@
       return hi ? `${hr} घंटा ${r} मिनट` : `${hr} h ${r} min`;
     }
     return hi ? `${m} मिनट` : `${m} min`;
+  }
+
+  // "Where to?" chips send ids ("stop:123", "place:205") with a label to show; a typed name is its own label
+  const REF = /^(stop|place):/i;
+  function labelOf(v) { return (REF.test(String(v)) && state.labels[v]) || v; }
+  function refOf(text) {                                     // the form shows the label; a box left as is still means the id
+    for (const k of Object.keys(state.labels)) if (state.labels[k] === text) return k;
+    return text;
   }
 
   function dayLabel(day) { return tx(day === "weekend" ? "weekend" : "weekday"); }
@@ -414,12 +422,12 @@
 
   function updateSummary() {
     const q = state.q;
-    $("summary-text").textContent = q ? `${q.from} → ${q.to} · ${dayLabel(q.day)} ${q.depart}` : tx("pickTrip");
+    $("summary-text").textContent = q ? `${labelOf(q.from)} → ${labelOf(q.to)} · ${dayLabel(q.day)} ${q.depart}` : tx("pickTrip");
   }
 
   function fillForm(q) {
-    $("from").value = q.from;
-    $("to").value = q.to;
+    $("from").value = labelOf(q.from);
+    $("to").value = labelOf(q.to);
     if (CD.static) { $("depart").value = `${q.day}|${q.depart}`; return; }
     $("depart").value = q.depart;
     setDay(q.day);
@@ -436,6 +444,8 @@
   function syncUrl(q) {
     try {
       const p = new URLSearchParams({ from: q.from, to: q.to, depart: q.depart, day: q.day });
+      if (REF.test(q.from) && state.labels[q.from]) p.set("fl", state.labels[q.from]);
+      if (REF.test(q.to) && state.labels[q.to]) p.set("tl", state.labels[q.to]);
       if (state.profile) p.set("profile", state.profile);
       history.replaceState(null, "", "?" + p.toString() + "#/plan");
     } catch (e) { /* not essential */ }
@@ -479,7 +489,12 @@
       state.data = await res.json();
       if (id !== state.req) return;
       setStatus("");
-      UI.saveTrip(q);
+      const named = state.data.query || {};
+      if (REF.test(q.from) && !state.labels[q.from] && named.from && named.from.name) state.labels[q.from] = named.from.name;
+      if (REF.test(q.to) && !state.labels[q.to] && named.to && named.to.name) state.labels[q.to] = named.to.name;
+      fillForm(q);
+      updateSummary();
+      UI.saveTrip(Object.assign({}, q, { from: labelOf(q.from), to: labelOf(q.to) }));    // saved as names a rider can read
       renderResults(true);
     } catch (e) {
       if (id !== state.req) return;
@@ -548,6 +563,7 @@
         $("places").replaceChildren(...(body.places || []).map((p) => {
           const o = document.createElement("option");
           o.value = p.name;
+          if (p.name_hi) o.label = p.name_hi;      // the Devanagari name beside the English one; typing it matches too
           return o;
         }));
       } catch (e) { /* suggestions are optional */ }
@@ -563,7 +579,7 @@
 
   function submitForm(ev) {
     ev.preventDefault();
-    const q = { from: $("from").value.trim(), to: $("to").value.trim(), ...formTime() };
+    const q = { from: refOf($("from").value.trim()), to: refOf($("to").value.trim()), ...formTime() };
     if (!q.from || !q.to || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(q.depart)) {
       showProblem(tx("badInput"));
       return;
@@ -997,6 +1013,10 @@
       const p = new URLSearchParams(location.search);
       const q = { from: p.get("from"), to: p.get("to"), depart: p.get("depart"), day: p.get("day") };
       if (q.from && q.to && /^\d\d?:\d\d$/.test(q.depart || "") && ["weekday", "weekend"].includes(q.day)) {
+        for (const [k, lab] of [["from", "fl"], ["to", "tl"]]) {
+          const name = (p.get(lab) || "").trim().slice(0, 120);
+          if (name && REF.test(q[k])) state.labels[q[k]] = name;
+        }
         const pr = UI.profileKey(p.get("profile"));
         if (pr && !CD.static) { state.profile = pr; state.seat = pr === "seat"; }
         return q;

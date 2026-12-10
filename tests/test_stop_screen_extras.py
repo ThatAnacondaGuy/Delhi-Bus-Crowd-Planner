@@ -210,12 +210,12 @@ def test_where_to_only_looks_forward(index):
     assert set(names) == {"Bravo Market", "Charlie Chowk"}
 
 
-def test_where_to_ranks_by_routes_and_honours_the_limit(index):
+def test_where_to_ranks_by_scheduled_trips_and_honours_the_limit(index):
     got = index.where_to("1", limit=2)
     assert len(got) == 2
     full = index.where_to("1", limit=12)
-    counts = [d["n_routes"] for d in full]
-    assert counts == sorted(counts, reverse=True)
+    trips = [d["trips_per_day"] for d in full]
+    assert trips == sorted(trips, reverse=True) and all(t > 0 for t in trips)
 
 
 def test_where_to_unknown_stop_is_none(index):

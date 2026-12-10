@@ -193,30 +193,34 @@ class StopIndex:
 
     def where_to(self, stop_id: str, limit: int = WHERE_TO_LIMIT) -> list[dict] | None:
         """Hubs a rider can reach from this stop on one bus: the hubs that the routes boarding here call at later,
-        most routes first. None when the stop is unknown. Hubs within walking distance of the stop are left out."""
+        most scheduled trips a day first (a hub served by one rare bus ranks below one served by many). None when the
+        stop is unknown. Hubs within walking distance of the stop are left out."""
         p = self.p
         s = p.stop_idx.get(str(stop_id))
         if s is None:
             return None
         here = self._hub_of_stop.get(s)
-        reach: dict[int, set[str]] = {}
+        reach: dict[int, dict[int, int]] = {}                  # hub -> {route direction: scheduled trips a day}
         for ri, pos in self.serve.get(s, ()):
             seen = set()
             for t in p.r_stops[ri][pos + 1:]:
                 pid = self._hub_of_stop.get(t)
                 if pid is not None and pid != here and pid not in seen:
                     seen.add(pid)
-                    reach.setdefault(pid, set()).add(route_key(p.r_short[ri]))
+                    reach.setdefault(pid, {})[ri] = int(p.r_trips[ri])
         out = []
-        for pid, routes in reach.items():
+        for pid, dirs in reach.items():
             st = p.place_stops[pid]
             if float(np.min(_dist_m(p.stop_lat[s], p.stop_lon[s], p.stop_lat[st], p.stop_lon[st]))) < WHERE_TO_MIN_M:
                 continue
+            routes = {route_key(p.r_short[ri]) for ri in dirs}
+            trips = sum(dirs.values())
             names = p.hub_hi.get(pid) or []
-            row = {"id": f"place:{pid}", "name": p.hub_key[pid], "n_routes": len(routes), "routes": sorted(routes)[:4]}
+            row = {"id": f"place:{pid}", "name": p.hub_key[pid], "n_routes": len(routes), "routes": sorted(routes)[:4],
+                   "trips_per_day": trips}
             if names:
                 row["name_hi"] = names[0]
-            out.append((-len(routes), -p.place_routes.get(pid, 0), p.hub_key[pid], row))
+            out.append((-trips, -len(routes), p.hub_key[pid], row))
         out.sort(key=lambda x: x[:3])
         return [r for *_k, r in out[: max(0, int(limit))]]
 

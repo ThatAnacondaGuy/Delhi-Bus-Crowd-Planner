@@ -34,7 +34,17 @@
     searching: { en: "Searching…", hi: "खोज रहे हैं…" },
     noStops: { en: "No stop matches that.", hi: "इस नाम का कोई स्टॉप नहीं मिला।" },
     busLabel: { en: "Bus number", hi: "बस नंबर" },
-    busHint: { en: "Type the number, like 578. UP and DOWN do not matter.", hi: "नंबर लिखें, जैसे 578। UP या DOWN लिखना ज़रूरी नहीं।" },
+    busHint: { en: "Type the number, like 578. UP and DOWN do not matter. Its stops will show up to pick from.", hi: "नंबर लिखें, जैसे 578। UP या DOWN लिखना ज़रूरी नहीं। उसके स्टॉप चुनने के लिए दिखेंगे।" },
+    routeWait: { en: "Looking up this bus…", hi: "यह बस ढूँढ रहे हैं…" },
+    routeNone: { en: "No bus with that number was found.", hi: "इस नंबर की कोई बस नहीं मिली।" },
+    routeDidYou: { en: "Did you mean:", hi: "क्या आपका मतलब है:" },
+    routePick: { en: "Tap your stop on this bus", hi: "इस बस पर अपना स्टॉप दबाएँ" },
+    routeFind: { en: "Find a stop on this route", hi: "इस रूट पर स्टॉप खोजें" },
+    routeDirs: { en: "Direction", hi: "दिशा" },
+    routeLast: { en: "last stop", hi: "आख़िरी स्टॉप" },
+    routeNoStop: { en: "No stop on this route matches that.", hi: "इस रूट का कोई स्टॉप इससे मेल नहीं खाता।" },
+    whereTitle: { en: "Where to?", hi: "कहाँ जाना है?" },
+    whereNote: { en: "Places one bus reaches from here; some run only a few times a day. Tap one to plan the trip.", hi: "यहाँ से एक बस में पहुँचने की जगहें; कुछ बसें दिन में बस कुछ ही बार चलती हैं। यात्रा की योजना देखने के लिए दबाएँ।" },
     busNext: { en: "Next: pick my stop", hi: "आगे: मेरा स्टॉप चुनें" },
     busBad: { en: "Type a bus number first.", hi: "पहले बस नंबर लिखें।" },
     busPicked: { en: "Now pick your stop", hi: "अब अपना स्टॉप चुनें" },
@@ -102,7 +112,7 @@
   const S = {
     tab: "near", route: "", q: "", busQ: "", near: null, found: null, pickGroup: null, group: null,
     stopId: null, data: null, lastOk: 0, net: "ok", error: null, filter: "", open: new Set(), more: { live: false, timetable: false },
-    tt: null, pins: [], rr: new Map(), rrP: new Map(), reported: new Map(), offlineAt: null, req: 0, qreq: 0, timer: null, tick: null, lastTap: 0, placeFor: null, placeName: null, visible: false, saved: null,
+    tt: null, routeRes: null, routeDir: 0, routeFilter: "", where: null, whereFor: null, pins: [], rr: new Map(), rrP: new Map(), reported: new Map(), offlineAt: null, req: 0, qreq: 0, timer: null, tick: null, lastTap: 0, placeFor: null, placeName: null, visible: false, saved: null,
   };
   let root = null;
   let ui = null;        // handles to the list frame
@@ -155,7 +165,7 @@
     const n = routeCount(g);
     const d = distText(g.distance_m, UI.ui.lang);
     const sub = [d, n ? routesN(n) : ""].filter(Boolean).join(" · ");
-    const b = h("button", "group-btn", h("span", "group-icon", icon("pin")), h("span", "group-text", h("span", "group-name", g.name || ""), sub ? h("span", "group-sub", sub) : null));
+    const b = h("button", "group-btn", h("span", "group-icon", icon("pin")), h("span", "group-text", h("span", "group-name", UI.pickStr(g.name || "", g.name_hi, UI.ui.lang)), sub ? h("span", "group-sub", sub) : null));
     b.type = "button";
     b.addEventListener("click", () => pickGroup(g));
     return h("li", "", b);
@@ -296,9 +306,9 @@
     panels.search = h("div", "panel", field(tx("searchLabel"), "stop-q", sInput, tx("searchHint")), searchBox);
     if (S.found && S.q.trim().length >= 2) paintGroups(searchBox, S.found, tx("noStops"));
 
-    // bus number
-    const bInput = busInput("bus-q", S.busQ, () => { S.busQ = bInput.value; });
+    // bus number: type it, its stops appear (both directions), tap yours
     const bMsg = h("div", "results-box");
+    const bInput = busInput("bus-q", S.busQ, () => { S.busQ = bInput.value; onBus(bInput, bMsg); });
     const next = h("button", "primary big", tx("busNext"));
     next.type = "button";
     next.addEventListener("click", () => {
@@ -308,12 +318,114 @@
       S.tab = "near";
       render();
     });
-    panels.bus = h("div", "panel", field(tx("busLabel"), "bus-q", bInput, tx("busHint")), letterKeys(bInput, () => { S.busQ = bInput.value; }), next, bMsg);
+    panels.bus = h("div", "panel", field(tx("busLabel"), "bus-q", bInput, tx("busHint")), letterKeys(bInput, () => { S.busQ = bInput.value; onBus(bInput, bMsg); }), bMsg, next);
+    if (S.routeRes && S.busQ.trim()) paintRoute(bMsg);
 
     for (const [key] of names) { panels[key].hidden = S.tab !== key; wrap.append(panels[key]); }
     const rec = recentBlock();
     if (rec) wrap.append(rec);
     return wrap;
+  }
+
+  // ---------------------------------------------------------------- a bus number: its stops, to pick yours from
+
+  const BUS_RE = /^[0-9A-Za-z][0-9A-Za-z\- ]{0,11}$/;
+  let busTimer = null;
+
+  function onBus(input, box) {
+    clearTimeout(busTimer);
+    const v = input.value.trim();
+    ++S.qreq;                                               // an older answer must not land on newer typing
+    if (!BUS_RE.test(v)) { S.routeRes = null; box.replaceChildren(); return; }
+    busTimer = setTimeout(() => loadRoute(v, input, box), 350);
+  }
+
+  async function loadRoute(v, input, box) {
+    const id = ++S.qreq;
+    box.replaceChildren(notice(tx("routeWait")));
+    try {
+      const res = await api("/v1/routes/" + encodeURIComponent(v) + "/stops");
+      if (id !== S.qreq) return;
+      if (res.status === 404) {
+        const body = await res.json().catch(() => ({}));
+        S.routeRes = null;
+        paintRouteNone(box, Array.isArray(body.similar) ? body.similar : [], input);
+        return;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      S.routeRes = await res.json();
+      S.routeDir = 0;
+      S.routeFilter = "";
+      paintRoute(box);
+    } catch (e) {
+      if (id === S.qreq) box.replaceChildren(notice(tx("noFirst")));
+    }
+  }
+
+  function paintRouteNone(box, similar, input) {
+    const kids = [notice(tx("routeNone"))];
+    if (similar.length) {
+      const row = h("div", "rsimilar");
+      row.append(h("span", "", tx("routeDidYou")));
+      for (const k of similar.slice(0, 6)) {
+        const b = h("button", "lkey", String(k));
+        b.type = "button";
+        b.addEventListener("click", () => { input.value = String(k); S.busQ = input.value; input.focus(); onBus(input, box); });
+        row.append(b);
+      }
+      kids.push(row);
+    }
+    box.replaceChildren(...kids);
+  }
+
+  function paintRoute(box) {
+    const r = S.routeRes;
+    const dirs = (r && r.routes) || [];
+    if (!dirs.length) { box.replaceChildren(); return; }
+    const sel = Math.max(0, Math.min(S.routeDir, dirs.length - 1));
+    const kids = [h("h4", "sub-h", `${tx("routePick")} · ${r.route}`)];
+    if (dirs.length > 1) {
+      const row = h("div", "rdirs");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", tx("routeDirs"));
+      dirs.forEach((d, i) => {
+        const b = h("button", "rdir", towardsLine(towardsShort(d.towards)), h("small", "", d.route));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(i === sel));
+        b.addEventListener("click", () => { S.routeDir = i; S.routeFilter = ""; paintRoute(box); });
+        row.append(b);
+      });
+      kids.push(row);
+    } else {
+      kids.push(h("p", "hint", `${dirs[0].route} · ${towardsLine(towardsShort(dirs[0].towards))}`));
+    }
+    const list = h("ul", "rstops");
+    const f = h("input", "input");
+    f.type = "search";
+    f.autocomplete = "off";
+    f.maxLength = 40;
+    f.value = S.routeFilter;
+    f.placeholder = tx("routeFind");
+    f.setAttribute("aria-label", tx("routeFind"));
+    const fill = () => {
+      const q = S.routeFilter.trim().toLowerCase();
+      const shown = dirs[sel].stops.filter((s) => !q || String(s.name).toLowerCase().includes(q));
+      if (!shown.length) { list.replaceChildren(h("li", "", notice(tx("routeNoStop")))); return; }
+      list.replaceChildren(...shown.map((s) => routeStopItem(r.route, s)));
+    };
+    f.addEventListener("input", () => { S.routeFilter = f.value; fill(); });
+    fill();
+    kids.push(f, list);
+    box.replaceChildren(...kids);
+  }
+
+  function routeStopItem(route, s) {
+    const num = h("span", "rstop-n", String(s.seq));
+    if (!s.can_board) return h("li", "rstop rstop--last", num, h("span", "rstop-name", s.name), h("small", "", tx("routeLast")));
+    const b = h("button", "rstop-btn", num, h("span", "rstop-name", s.name));
+    b.type = "button";
+    b.addEventListener("click", () => { S.route = route; S.group = null; S.pickGroup = null; go(s.stop_id); });
+    return h("li", "rstop", b);
   }
 
   function buildSides() {
@@ -322,7 +434,7 @@
     const back = h("button", "linkbtn", `‹ ${tx("back")}`);
     back.type = "button";
     back.addEventListener("click", () => { S.pickGroup = null; render(); });
-    wrap.append(back, h("h3", "side-q", tx("whichSide")), h("p", "hint", `${g.name || ""} · ${tx("sideHint")}`));
+    wrap.append(back, h("h3", "side-q", tx("whichSide")), h("p", "hint", `${UI.pickStr(g.name || "", g.name_hi, UI.ui.lang)} · ${tx("sideHint")}`));
     const ul = h("ul", "groups sides");
     for (const side of g.sides || []) {
       const names = (side.towards || []).slice(0, 2).map(towardsShort).filter(Boolean);
@@ -597,10 +709,12 @@
     const list = h("div", "list");
     list.addEventListener("pointerdown", () => { S.lastTap = Date.now(); });
     const caveat = h("p", "caveat", hi() ? UI.WOMEN_SENTENCE_HI : UI.WOMEN_SENTENCE);
+    const where = h("section", "where");
+    where.hidden = true;
     const planWrap = h("div", "plan-link-wrap");
     const credit = h("p", "credit");
-    wrap.append(head, banner, filterBox, list, notes, caveat, planWrap, credit);
-    ui = { wrap, name, towards, btns, banner, notes, fInput, filterBox, list, caveat, planWrap, credit };
+    wrap.append(head, banner, filterBox, list, where, notes, caveat, planWrap, credit);
+    ui = { wrap, name, towards, btns, banner, notes, fInput, filterBox, list, where, caveat, planWrap, credit };
     return wrap;
   }
 
@@ -681,11 +795,72 @@
       } else kids.push(empty);
     }
     ui.list.replaceChildren(...kids);
+    paintWhere();
 
     const credited = (d.notes || []).some((n) => /open transit data/i.test(n));
     ui.credit.hidden = credited || !all.some((r) => r.source === "live");
     ui.credit.textContent = ui.credit.hidden ? "" : tx(isReplay(d) ? "replayCredit" : "liveCredit");
     paintPlanLink(stop.name);
+  }
+
+  // ---------------------------------------------------------------- "Where to?": hubs one bus from here, each opens the planner
+
+  // today's time in Delhi, for the planner link ("depart now"); the page's own at/day (a replay link) win when present
+  function istNow() {
+    try {
+      const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+      const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
+      return { depart: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, day: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "weekday" };
+    } catch (e) { return { depart: "09:00", day: "weekday" }; }
+  }
+
+  function planHref(d, label) {
+    const now = istNow();
+    const c = clock();
+    const at = c.at && /^\d\d?:\d\d$/.test(c.at) ? c.at : now.depart;
+    const day = c.day === "weekday" || c.day === "weekend" ? c.day : now.day;
+    const stopName = (S.data && S.data.stop && S.data.stop.name) || "";
+    const u = new URL(location.href);
+    u.search = new URLSearchParams({ from: "stop:" + S.stopId, fl: stopName, to: String(d.id), tl: label, depart: at, day }).toString();
+    u.hash = "#/plan";
+    return u.pathname + u.search + u.hash;
+  }
+
+  function whereChip(d) {
+    const label = hi() && d.name_hi ? d.name_hi : d.name;
+    const a = h("a", "where-chip", h("span", "where-name", label), h("small", "where-sub", routesN(Number(d.n_routes) || 0)));
+    a.href = planHref(d, label);
+    return h("li", "", a);
+  }
+
+  function paintWhere() {
+    if (!ui || !ui.where) return;
+    const list = (S.whereFor === S.stopId && S.where) || [];
+    const key = list.length ? [UI.ui.lang, S.stopId, ...list.map((d) => d.id)].join("|") : "";
+    if (ui.where.dataset.k === key) return;                  // the 20 s repaint must not rebuild links someone is focused on
+    ui.where.dataset.k = key;
+    ui.where.hidden = !list.length;
+    if (!list.length) { ui.where.replaceChildren(); return; }
+    const ul = h("ul", "where-chips");
+    for (const d of list.slice(0, 6)) ul.append(whereChip(d));
+    ui.where.replaceChildren(h("h3", "grp-h", tx("whereTitle")), h("p", "hint", tx("whereNote")), ul);
+  }
+
+  async function loadWhere(stopId) {
+    S.whereFor = stopId;
+    S.where = null;
+    try {
+      const res = await api(`/v1/stops/${encodeURIComponent(stopId)}/where-to`);
+      if (S.stopId !== stopId) return;
+      if (res.status === 404 || res.status === 405 || res.status === 501) { S.where = []; return; }        // this server has no chips
+      if (!res.ok) throw new Error(String(res.status));
+      const body = await res.json();
+      S.where = Array.isArray(body.destinations) ? body.destinations : [];
+    } catch (e) {
+      if (S.stopId === stopId) S.whereFor = null;           // asked again on the next load
+    } finally {
+      if (S.visible && S.stopId === stopId) paintWhere();
+    }
   }
 
   // "Plan a trip from here" only when the stop's name is a place the planner knows
@@ -759,6 +934,7 @@
       S.net = "ok";
       S.error = null;
       if (first && body.stop) UI.saveStop({ stop_id: stopId, name: body.stop.name, towards: body.stop.towards });
+      if (S.whereFor !== stopId) loadWhere(stopId);
     } catch (e) {
       if (id !== S.req) return;
       S.net = "down";
@@ -801,6 +977,8 @@
       S.tt = null;
       S.placeFor = null;
       S.placeName = null;
+      S.where = null;
+      S.whereFor = null;
       S.req++;
       stopTimers();
     }

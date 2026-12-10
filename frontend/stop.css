@@ -175,3 +175,67 @@
 .rr-btn:disabled { opacity: 0.55; }
 .srow-more .rr-note { color: var(--muted); font-size: 14px; }
 .srow-more .rr-msg:empty { display: none; }
+
+
+/* ---------- Where to? chips and a bus number's stop list ---------- */
+.where { display: grid; gap: 8px; }
+.where .hint { margin: 0; }
+.where-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.where-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 16px;
+  background: var(--surface);
+  color: var(--maroon);
+  border: 2px solid var(--maroon);
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.where-chip:hover { background: var(--cream-deep); }
+.where-sub { color: var(--muted); font-size: 16px; font-weight: 500; }
+
+.rdirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rdir {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 2px solid #c9b48f;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rdir small { font-weight: 500; color: var(--muted); font-size: 16px; }
+.rdir[aria-pressed="true"] { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+.rdir[aria-pressed="true"] small { color: #fff; }
+.rstops { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 60vh; overflow-y: auto; }
+.rstop { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.rstop-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  font-size: 16px;
+}
+.rstop-btn:hover { border-color: var(--maroon); }
+.rstop-n { flex: none; min-width: 32px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.rstop-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rstop--last { padding: 6px 12px; color: var(--muted); }
+.rstop--last small { margin-left: auto; font-size: 16px; }
+.rsimilar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
